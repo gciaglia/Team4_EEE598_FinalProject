@@ -1,0 +1,4 @@
+inherit: paper_ddpg.yaml
+env_id: FetchReach-v4
+epochs: 20                    # sanity task; learns within a few epochs
+paper_success_threshold: null # FetchReach is not in the paper

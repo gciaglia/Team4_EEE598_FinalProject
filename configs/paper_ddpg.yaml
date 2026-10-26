@@ -1,0 +1,49 @@
+# Paper-faithful DDPG(+HER) defaults (Andrychowicz et al. 2017, Appendix A).
+# Task files inherit from this file and override env-specific fields only.
+env_id: FetchPush-v4
+seed: 0
+
+# --- Training schedule (paper: 200 epochs x 50 cycles x 16 episodes, 40 updates/cycle)
+epochs: 200
+cycles_per_epoch: 50
+episodes_per_cycle: 16        # paper: 16 episodes/cycle summed over 8 workers (2 per worker)
+updates_per_cycle: 40
+batch_size: 128               # per-worker minibatch in the paper
+emulated_workers: 8           # paper averages 8 workers' updates; effective batch = batch_size * emulated_workers
+buffer_size: 1000000          # transitions
+
+# --- Networks / optimisation
+hidden: [64, 64, 64]
+lr_actor: 0.001
+lr_critic: 0.001
+gamma: 0.98
+polyak: 0.95                  # target <- polyak * target + (1 - polyak) * main, once per cycle
+clip_target: true             # clip critic targets to [-1/(1-gamma), 0]
+bootstrap_on_truncation: true # paper: gamma used for all transitions incl. episode-ending ones
+action_l2: 1.0                # coefficient of the actor tanh-saturation penalty
+action_l2_mode: preactivation # paper text: "square of their preactivations"; alt: "action" (baselines code)
+
+# --- Input normalisation (paper: mean 0 / std 1, clip to [-5, 5])
+norm_clip: 5.0
+norm_eps: 0.01                # std floor -> no NaNs on constant dimensions
+
+# --- Exploration (paper: 20% uniform random actions, else Gaussian std = 5% of action range)
+random_eps: 0.2
+noise_frac: 0.05
+
+# --- HER
+her:
+  strategy: future            # none | final | future | episode | random
+  k: 4                        # relabel probability = k / (k + 1); 'final' always uses k = 1
+
+# --- Environment protocol
+discard_presolved_goals: true # paper: "discard initial state-goal pairs in which the goal is already satisfied"
+paper_success_threshold: null # task files set 0.07 / 0.20; null -> only env-native metric
+
+# --- Evaluation
+eval:
+  n_episodes: 80              # paper code: 10 test rollouts x 8 workers
+  use_target: true            # paper: target network used in testing episodes
+
+checkpoint_every: 10          # epochs; full state (incl. replay) for safe resume
+torch_threads: 1

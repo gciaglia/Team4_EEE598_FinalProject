@@ -1,0 +1,3 @@
+inherit: paper_ddpg.yaml
+env_id: FetchPickAndPlace-v4
+paper_success_threshold: 0.07
