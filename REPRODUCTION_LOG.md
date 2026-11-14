@@ -108,6 +108,34 @@ same goals/initial states at a given epoch.
 `terminated`; every episode is truncated at T = 50. Truncation is **not** treated as terminal: targets
 always bootstrap with γ = 0.98, as in the paper. A runtime assertion enforces this (`rollout.py`).
 
+### Bit-flipping (paper Fig. 1) — DQN vs DQN+HER
+
+Code: `src/envs/bitflip.py`, `src/agents/dqn.py`, `src/training/train_bitflip.py`, `configs/bitflip.yaml`,
+`tests/test_bitflip.py`, `scripts/run_bitflip.py`. It reuses the Fetch HER buffer and goal strategies unchanged.
+
+| Item | Paper | This reproduction | Status |
+|---|---|---|---|
+| Task | n bits, action i flips bit i, reward −[s ≠ g] | identical; reward computed on the state after the move (same convention as Fetch) | ✅ |
+| Episode length | n | n moves; no early termination | ✅ |
+| Success | goal reached at any timestep | identical | ✅ |
+| Network | 1 hidden layer, 256 units | MLP 2n → 256 ReLU → n Q-values | ✅ |
+| Other hyperparameters | "same as in the DDPG experiments" | Adam 1e-3, γ = 0.98 (no terminal masking), targets clipped to [−50, 0], Polyak 0.95 once per cycle, replay 10⁶, batch 128 × 8 (D1), input normalisation ±5, 50 cycles × 16 episodes × 40 updates per epoch | ✅ (D1 applies) |
+| HER strategy | replay with the final state (Sec. 3.1) | `final` (relabel probability 0.5) | ✅ |
+| Seeds | not stated | 5 per (n, method) | — |
+
+**B1 — Exploration.** The paper does not give DQN's ε. We use ε-greedy with ε = 0.2, the DQN analogue of the
+DDPG experiments' 20% uniformly random actions.
+**B2 — Training length.** The number of epochs for Fig. 1 is not stated. "All other hyperparameters the same"
+would suggest 200 epochs; we use **100 epochs** (80 000 episodes per run) to fit the compute budget
+(estimated at 1.4 h for 100 runs; it actually took 3 h 37 min, because 22 runs in parallel slowed each epoch about 3.5×).
+A pilot run at n = 50 starts succeeding around epoch 26. In the sweep, every n = 50 HER seed reached 100%; the median
+was 90% by epoch 49, so the budget does not limit the results.
+**B3 — Q-learning variant.** Standard DQN: the target is r + γ·max_a′ Q_target(s′, g, a′), with an MSE loss.
+No double DQN, no dueling network, no Huber loss.
+**B4 — Pre-solved pairs.** A start state equal to the goal is resampled, as for the Fetch tasks.
+**B5 — Evaluation.** 80 greedy episodes per epoch using the target network. The goals depend only on the
+epoch, so they are identical across methods and seeds. The Fig. 1 value is the success at the final epoch.
+
 ## 4. Correctness & sanity gates
 
 - [x] Unit tests (`pytest tests/`): reward recomputation, final/future/episode/random strategies,
@@ -135,6 +163,7 @@ always bootstrap with γ = 0.98, as in the paper. A runtime assertion enforces t
 | 2026-10-25 | System suspended 10:44–11:29 despite the `sleep:idle` inhibitor (explicit suspend request, e.g. lid close). All processes paused and resumed; no data lost, ~45 min added. | |
 | 2026-10-25 | Main sweep complete 14:42 (45/45 runs ok, 0 failures); Push k-ablation complete 16:15 (20/20 ok). Pick-and-place goal-height analysis, figures R1–R3, Table R1, videos, REPORT.md. | |
 | 2026-10-25 | **Bug fix in `train.py` launcher (not the algorithm):** the "already finished → skip" check was bypassed under `--resume` (which the sweep always passes), so relaunching a finished run would have retrained it from scratch and overwritten it. Fixed, and added a per-run `flock` so two processes can never train the same run directory. | Found before any finished run was relaunched; no results were affected. Runs started after the fix record a different `source_hash` in `metadata.json`; the training code path is identical. |
+| 2026-11-14 | Bit-flipping (Fig. 1) implemented: DQN, env, 8 new tests (32 total pass). Pilot n = 30 / 50 (HER, 40 epochs) to choose the epoch budget. Sweep: n ∈ {5,…,50} × {dqn, dqn_her_final} × 5 seeds, 100 epochs, 22 parallel, started 10:50. | Finished 14:27 (100/100 ok, 0 failures). Figure R0, Table R0 (REPORT.md §6). |
 
 ## 6. Results
 
@@ -151,9 +180,16 @@ Final-epoch test success, mean ± std over seeds 0–4 (paper threshold / env-na
 
 Push ablation, average success over training: final 0.81, future k=1 0.74, k=2 0.83, k=4 0.87, k=8 0.90, k=16 0.90.
 
+Bit-flipping (Fig. 1), final-epoch test success over seeds 0–4 (std = 0 everywhere):
+
+| n bits | 5 | 10 | 15 | 20–50 |
+|---|---|---|---|---|
+| DQN | 1.00 | 1.00 | 0.00 | 0.00 |
+| DQN+HER (final) | 1.00 | 1.00 | 1.00 | 1.00 |
+
 | Verdict | Items |
 |---|---|
-| **Reproduced** | HER ≫ DDPG under sparse rewards on Push, Slide and Pick-and-place (5/5 seeds each; DDPG never reaches 90%). `future` faster than `final` on all three tasks; `future` ≫ `final` on Pick-and-place. Push ablation: all strategies solve Push, `future` k ≥ 2 beats `final`, k=1 is below `final`. |
+| **Reproduced** | Bit-flipping: DQN fails beyond 10 bits (paper: more than 13), DQN+HER solves up to 50 bits on 5/5 seeds. HER ≫ DDPG under sparse rewards on Push, Slide and Pick-and-place (5/5 seeds each; DDPG never reaches 90%). `future` faster than `final` on all three tasks; `future` ≫ `final` on Pick-and-place. Push ablation: all strategies solve Push, `future` k ≥ 2 beats `final`, k=1 is below `final`. |
 | **Partially reproduced** | DDPG "fails on all tasks": true for 4/5 Push seeds and for in-air Pick-and-place goals (1.5%). One Push seed learned late (68%), one Pick-and-place seed learned table goals only, and Slide DDPG reaches 57% at 20 cm (22% at 5 cm). The ablation's best k is 4–8, but there is no degradation at k=16 on Push. |
 | **Not reproduced** | `final` failing on Slide (paper ≈ 40%): our `final` reaches 97 ± 2%, with every seed peaking at 100%. |
 | **Environment/version differences** | D1 (batch emulation), D2 (20 substeps), D3 (5 cm training reward), D7 (50% table goals in Pick-and-place, no demo state); see REPORT.md §4 for how each bears on the differences. |

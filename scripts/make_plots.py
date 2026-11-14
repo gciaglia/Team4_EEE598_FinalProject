@@ -245,8 +245,60 @@ def write_markdown(summary):
         + "\n".join(lines) + "\n")
 
 
+def fig_bitflip():
+    """Paper Fig. 1 analogue: final success vs number of bits, DQN vs DQN+HER, plus HER learning curves."""
+    rows, curves = [], {}
+    for csv in sorted((RAW / "bitflip").glob("n*/*/seed_*/progress.csv")):
+        n, cond, seed = int(csv.parts[-4][1:]), csv.parts[-3], int(csv.parts[-2][5:])
+        df = pd.read_csv(csv)
+        if df.empty:
+            continue
+        meta_p = csv.parent / "metadata.json"
+        finished = meta_p.exists() and json.loads(meta_p.read_text()).get("finished", False)
+        y = df["test/success_rate"].to_numpy()
+        hit = np.nonzero(y >= 0.9)[0]
+        rows.append({"n_bits": n, "condition": cond, "seed": seed, "epochs": len(df), "finished": finished,
+                     "final_success": y[-1], "best_success": y.max(),
+                     "epochs_to_90": int(df["epoch"].iloc[hit[0]]) + 1 if len(hit) else None})
+        curves.setdefault((n, cond), []).append(y)
+    if not rows:
+        return
+    d = pd.DataFrame(rows)
+    SUMMARY.mkdir(parents=True, exist_ok=True)
+    d.to_csv(SUMMARY / "bitflip_runs.csv", index=False)
+    agg = d.groupby(["n_bits", "condition"]).agg(
+        seeds=("seed", "count"), finished=("finished", "sum"), final_mean=("final_success", "mean"),
+        final_std=("final_success", "std"), best_mean=("best_success", "mean"),
+        seeds_reaching_90=("epochs_to_90", "count"), median_epochs_to_90=("epochs_to_90", "median")).reset_index()
+    agg.to_csv(SUMMARY / "bitflip_summary.csv", index=False)
+
+    styles = {"dqn": ("DQN", "#eb6834", "--", "s"), "dqn_her_final": ("DQN+HER (final)", "#2a78d6", "-", "o")}
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.8))
+    for cond, (label, color, ls, mk) in styles.items():
+        g = agg[agg.condition == cond].sort_values("n_bits")
+        if g.empty:
+            continue
+        a1.errorbar(g.n_bits, g.final_mean, yerr=g.final_std.fillna(0), color=color, ls=ls, marker=mk, ms=6,
+                    lw=2, capsize=3, label=f"{label} (n={int(g.seeds.min())} seeds)")
+    fmt_axes(a1, "Bit-flipping: final test success (paper Fig. 1)", "number of bits n")
+    a1.set_ylabel("success rate")
+    a1.legend(fontsize=8.5, loc="center left")
+    ns = sorted(n for n, c in curves if c == "dqn_her_final")
+    ramp = matplotlib.colormaps["Blues"](np.linspace(0.35, 1.0, max(len(ns), 1)))
+    for color, n in zip(ramp, ns):
+        Y = np.stack([y[:min(map(len, curves[(n, "dqn_her_final")]))] for y in curves[(n, "dqn_her_final")]])
+        a2.plot(np.arange(1, Y.shape[1] + 1), Y.mean(0), color=color, lw=1.8, label=f"n={n}")
+    fmt_axes(a2, "DQN+HER learning curves (mean over seeds)", "epoch (800 episodes each)")
+    a2.legend(fontsize=7.5, ncol=2, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(FIGS / "R0_bitflip.png", dpi=160)
+    plt.close(fig)
+    print(agg.round(3).to_string(index=False))
+
+
 def main():
     FIGS.mkdir(exist_ok=True)
+    fig_bitflip()
     runs = load_runs()
     if not runs:
         sys.exit("no runs found under results/raw")

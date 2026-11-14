@@ -11,6 +11,7 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 
 | Claim (paper) | Verdict | Evidence |
 |---|---|---|
+| Bit-flipping (Fig. 1): DQN fails for n > 13 bits; DQN+HER solves up to n = 50 | **Reproduced** | DQN reaches 100% at n = 5 and 10, then 0% for every n from 15 to 50 (5/5 seeds; best epoch at n = 15: 1.3%). DQN+HER ends at 100% on every n from 5 to 50, on 5/5 seeds. See §6. |
 | DDPG+HER learns sparse-reward Push, Slide and Pick-and-place, which vanilla DDPG cannot (Fig. 3) | **Reproduced** | HER reaches 86–100% final success on all three tasks across 5 seeds. DDPG ends at 14% (Push), 10% (Pick-and-place) and 57% (Slide, 20 cm; 22% at 5 cm). DDPG never reaches 90% on any task in any seed. |
 | Vanilla DDPG makes no progress on any task | **Partially reproduced** | Holds on Push for 4/5 seeds and on in-air Pick-and-place goals (1.5% success). It does not hold for Slide under the lenient 20 cm metric, nor for 1/5 Push seeds that learned late. Explained in §4.2. |
 | `future` (k=4) is at least as good as `final` and learns faster (Fig. 3, 6) | **Reproduced** for Push and Pick-and-place | `future` reaches 90% in 1.4M (Push) and 2.4M (Pick-and-place) steps vs 2.0M and 6.6M for `final`. On Pick-and-place, `future` reaches 100% on 5/5 seeds; `final` gets 85 ± 12%. |
@@ -18,7 +19,8 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 | Strategy ablation on Push (Fig. 6): every `future` k solves Push; k = 4–8 is best; k = 1 is below `final`; k > 8 degrades | **Mostly reproduced** | All k reach 100% highest success. Average success rises with k: 0.74 (k=1, below `final` 0.81) → 0.87 (k=4) → 0.90 (k=8). There is no degradation at k=16 (0.90). |
 
 Overall, the paper's central result reproduces cleanly on a modern simulator stack: hindsight relabelling turns
-unsolvable sparse-reward manipulation tasks into ones solved within 1–3M environment steps. The
+unsolvable sparse-reward manipulation tasks into ones solved within 1–3M environment steps, and lets DQN
+solve the 50-bit flipping task, where vanilla DQN fails beyond 10 bits. The
 secondary claims about the relative merit of HER strategies reproduce on Push and Pick-and-place but not on
 Slide, and the vanilla-DDPG baseline is somewhat stronger than reported. Both differences trace to
 environment differences documented below.
@@ -42,7 +44,7 @@ environment differences documented below.
   both with the paper thresholds (7 cm for Push and Pick-and-place, 20 cm for Slide) and with the env's
   native 5 cm. Seeds 0–4 are used for every condition.
 - **Correctness checks:**
-  - 24 unit tests, covering reward recomputation; future goals always coming strictly after t; relabelling
+  - 32 unit tests (8 of them for bit-flipping), covering reward recomputation; future goals always coming strictly after t; relabelling
     leaving o/o2/ag/ag2/u unchanged; actor bounds; target clipping and finiteness; normaliser NaN-safety;
     and seed reproducibility.
   - A smoke test.
@@ -179,17 +181,56 @@ How this compares with the paper's Push panel:
 - **Absolute level.** All our average-success values are ~0.1–0.2 higher than the paper's, because our
   agents learn faster overall (§4.1). The ranking matters more than the level.
 
-## 6. Reproduction acceptance criteria (methodology §10)
+## 6. Bit-flipping with DQN (Figure R0 ≈ paper Fig. 1)
+
+![R0](figures/R0_bitflip.png)
+
+*Left: final-epoch test success against the number of bits n, mean ± std over 5 seeds (std is 0 at every
+point). Right: DQN+HER learning curves, mean over seeds. Each epoch has 800 training episodes; the test value
+is from 80 greedy episodes with the target network.*
+
+The setup follows paper Sec. 3.1 and Appendix A:
+
+- **Task:** n bits; action i flips bit i; reward −1 until the state equals the goal; episodes last n moves.
+- **Agent:** DQN with one 256-unit hidden layer. All other hyperparameters are the DDPG ones: γ = 0.98,
+  targets clipped, Polyak 0.95, a replay buffer of 10⁶ and a minibatch of 1024.
+- **HER:** relabelling with the episode's final state (the `final` strategy).
+- **Training:** 100 epochs, 5 seeds per (n, method).
+- **Choices the paper doesn't specify:** ε = 0.2 and the 100-epoch budget. Both are listed in REPRODUCTION_LOG.md
+  (B1–B5).
+
+**Table R0.** Final-epoch test success (mean over 5 seeds) and median epochs to reach 90%.
+
+| n bits | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 | 50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| DQN | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| DQN+HER | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| DQN, epochs to 90% | 1 | 12 | never | never | never | never | never | never | never | never |
+| DQN+HER, epochs to 90% | 1 | 2 | 3 | 5 | 8 | 13 | 20 | 27 | 37 | 49 |
+
+This matches paper Fig. 1:
+
+- **Plain DQN.** It drops from 100% to 0% between 10 and 15 bits. The paper puts the failure point at "more
+  than 13 bits". Above 10 bits, a random walk almost never reaches the goal within n moves, so the agent
+  never sees a reward other than −1. At n = 15, no seed ever exceeds 1.3% success in any epoch.
+- **DQN+HER.** It solves every size up to 50 bits on all seeds. The time to solve grows roughly linearly with
+  n, from 2 epochs at n = 10 to 49 epochs at n = 50.
+- **Budget.** Even at n = 50, every seed reaches 100% well inside the 100-epoch budget. The plateau at the right
+  of the learning-curve panel shows that a longer run would not change the Fig. 1 values.
+- **Granularity.** We swept n in steps of 5, so the exact failure point is known only to lie between 10 and 15
+  bits. That is consistent with the paper's 13.
+
+## 7. Reproduction acceptance criteria (methodology §10)
 
 | Gate | Status |
 |---|---|
-| Correctness: relabelling and reward-recompute unit tests pass; evaluation separate from exploration | ✅ 24/24 tests pass; deterministic target-actor evaluation |
+| Correctness: relabelling and reward-recompute unit tests pass; evaluation separate from exploration | ✅ 32/32 tests pass; deterministic target-actor evaluation |
 | Sanity: HER learns FetchReach | ✅ 100% by epoch 2 (2 seeds) |
 | Core: clear, repeatable HER advantage on ≥ 1 sparse task across seeds | ✅ on all 3 tasks, 5/5 seeds each |
 | Strong: Fig. 3 ordering on Push and Slide (HER ≫ DDPG); `future` competitive with `final` | ✅ HER ≫ DDPG on both; `future` ≥ `final` on Push; competitive on Slide (faster, slightly lower final) |
 | Reporting: deviations listed; failures and negative results retained | ✅ REPRODUCTION_LOG.md; all seeds reported, including the DDPG seeds that learned |
 
-## 7. Limitations
+## 8. Limitations
 
 - **Single machine, one process per run.** The 8-worker setup is only emulated (D1), and wall-clock times
   are not comparable with the paper's.
@@ -205,11 +246,12 @@ How this compares with the paper's Push panel:
 - **Evaluation noise.** Each per-epoch value comes from 80 test episodes, so it has a binomial standard
   error of up to about ±5.6 points.
 
-## 8. Reproducing this report
+## 9. Reproducing this report
 
 ```bash
 .venv/bin/python -m pytest                   # unit tests
 scripts/run_all.sh                           # 45 main runs + Push k-ablation (resumable)
+.venv/bin/python scripts/run_bitflip.py -j 22 # bit-flipping: 10 sizes x 2 methods x 5 seeds
 .venv/bin/python scripts/make_plots.py       # figures/ + results/summary/
 .venv/bin/python scripts/analyze_goal_height.py
 MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/her_future_k4/seed_0

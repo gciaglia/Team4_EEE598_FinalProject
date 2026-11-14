@@ -5,7 +5,9 @@ from src.replay.strategies import STRATEGIES, relabel_probability, select_goals
 
 
 class HERReplayBuffer:
-    def __init__(self, dims, T, size_in_transitions, reward_fn, strategy="future", k=4, rng=None):
+    def __init__(self, dims, T, size_in_transitions, reward_fn, strategy="future", k=4, rng=None,
+                 dtype=np.float32):
+        """dtype: storage type of o/ag/g (uint8 for bit-flipping keeps a 10^6 buffer small)."""
         assert strategy in STRATEGIES, strategy
         self.T, self.dims = T, dims
         self.max_episodes = size_in_transitions // T
@@ -14,9 +16,9 @@ class HERReplayBuffer:
         self.relabel_p = relabel_probability(strategy, k)
         self.rng = rng if rng is not None else np.random.default_rng()
         n = self.max_episodes
-        self.o = np.zeros((n, T + 1, dims["o"]), np.float32)
-        self.ag = np.zeros((n, T + 1, dims["g"]), np.float32)
-        self.g = np.zeros((n, T, dims["g"]), np.float32)
+        self.o = np.zeros((n, T + 1, dims["o"]), dtype)
+        self.ag = np.zeros((n, T + 1, dims["g"]), dtype)
+        self.g = np.zeros((n, T, dims["g"]), dtype)
         self.u = np.zeros((n, T, dims["u"]), np.float32)
         self.n_stored = 0   # episodes currently held
         self.ptr = 0        # next slot to overwrite (FIFO)

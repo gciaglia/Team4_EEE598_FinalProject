@@ -1,0 +1,14 @@
+# Bit-flipping with DQN / DQN+HER (paper Sec. 3.1, Fig. 1, Appendix A).
+# Paper: "1 hidden layer with 256 neurons ... all other hyperparameters the same as in the DDPG experiments".
+inherit: paper_ddpg.yaml
+env_id: BitFlip
+n_bits: 10
+hidden: [256]
+epochs: 100                   # not stated in the paper for Fig. 1; see REPRODUCTION_LOG.md (B2)
+random_eps: 0.2               # epsilon-greedy epsilon (= the DDPG experiments' 20% random actions)
+her:
+  strategy: final             # the paper's default strategy (Sec. 3.1 replays with the final state)
+  k: 1
+eval:
+  n_episodes: 80
+  use_target: true
