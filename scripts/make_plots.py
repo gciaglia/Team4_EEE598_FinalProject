@@ -23,6 +23,8 @@ TASK_ORDER = ["push", "slide", "pick_place", "reach"]
 # Slide follow-up with the paper's env settings (10 substeps, 20 cm training reward). Its env-native
 # success is also 20 cm, so only the paper-threshold metric is summarised for it.
 FOLLOWUP_TASKS = ["slide_paper_env"]
+# Paper Fig. 5: the same tasks trained on the shaped reward -|g - s'_object|^2 (success still sparse).
+SHAPED_TASKS = {"push": "push_shaped", "slide": "slide_shaped", "pick_place": "pick_place_shaped"}
 MAIN = {  # condition -> (label, color, linestyle); categorical slots 1-3 of the reference palette
     "ddpg": ("DDPG", "#eb6834", "--"),
     "her_final": ("DDPG+HER (final)", "#2a78d6", "-"),
@@ -149,7 +151,7 @@ def fig_r2(runs):
 
 def summarize(runs):
     rows, thr_rows = [], []
-    for task in TASK_ORDER + FOLLOWUP_TASKS:
+    for task in TASK_ORDER + FOLLOWUP_TASKS + list(SHAPED_TASKS.values()):
         for cond, seeds in sorted(runs.get(task, {}).items()):
             df0 = next(iter(seeds.values()))[0]
             metrics = [metric_for(task, df0)] if task in FOLLOWUP_TASKS else [metric_for(task, df0), "test/success_rate"]
@@ -251,6 +253,28 @@ def fig_r4_slide_followup(runs):
     plt.close(fig)
 
 
+def fig_r5_shaped(runs):
+    """Paper Fig. 5: sparse vs shaped training reward, DDPG and DDPG+HER(final); paper-threshold success."""
+    tasks = [t for t in ["push", "slide", "pick_place"] if t in runs and SHAPED_TASKS[t] in runs]
+    if not tasks:
+        return
+    fig, axes = plt.subplots(1, len(tasks), figsize=(4.4 * len(tasks), 3.7), squeeze=False)
+    for ax, task in zip(axes[0], tasks):
+        for cond in ("ddpg", "her_final"):
+            label, color, _ = MAIN[cond]
+            for src, ls, tag in ((task, "-", "sparse"), (SHAPED_TASKS[task], ":", "shaped")):
+                if cond in runs.get(src, {}):
+                    Y, steps = stack(runs[src][cond], "test/success_rate_paper")
+                    band(ax, steps / 1e6, Y, color, ls, f"{label}, {tag}")
+        thr = {"push": "7 cm", "slide": "20 cm", "pick_place": "7 cm"}[task]
+        fmt_axes(ax, f"{TASK_TITLES[task]}  ·  success < {thr}", "environment steps (millions)")
+    axes[0][0].set_ylabel("test success rate")
+    axes[0][-1].legend(loc="upper left", fontsize=8)
+    fig.tight_layout()
+    fig.savefig(FIGS / "R5_shaped_reward.png", dpi=160)
+    plt.close(fig)
+
+
 def write_markdown(summary):
     if summary.empty:
         return
@@ -331,6 +355,7 @@ def main():
     fig_r1(runs, "env")
     fig_r2(runs)
     fig_r4_slide_followup(runs)
+    fig_r5_shaped(runs)
     summary, thresholds = summarize(runs)
     fig_r3(thresholds)
     write_markdown(summary)

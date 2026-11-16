@@ -25,7 +25,7 @@ def goal_distance(a, b):
 
 class GoalEnv:
     def __init__(self, env_id, discard_presolved_goals=True, paper_success_threshold=None,
-                 render_mode=None, n_substeps=None, distance_threshold=None):
+                 render_mode=None, n_substeps=None, distance_threshold=None, reward="sparse"):
         self.env = gym.make(env_id, render_mode=render_mode)
         self.unwrapped = self.env.unwrapped
         # Optional overrides for the paper-environment follow-up (the Fetch constructors hard-code
@@ -37,6 +37,11 @@ class GoalEnv:
             self.unwrapped.distance_threshold = float(distance_threshold)
         assert self.unwrapped.reward_type == "sparse", "paper uses sparse binary rewards"
         self.env_id = env_id
+        # Training reward. "sparse" is the env's own -[d > threshold]. "shaped_l2" is the paper's
+        # Sec. 4.4 / Fig. 5 reward r(s, a, g) = -|g - s'_object|^2 (lambda = 0, p = 2, the best of
+        # the shaped rewards the paper tried). Success is always measured with the sparse predicate.
+        assert reward in ("sparse", "shaped_l2"), reward
+        self.reward = reward
         self.T = self.env.spec.max_episode_steps
         self.action_space = self.env.action_space
         self.max_u = float(self.action_space.high[0])
@@ -66,7 +71,11 @@ class GoalEnv:
         return self.env.step(action)
 
     def compute_reward(self, achieved_goal, desired_goal):
-        """Vectorised sparse reward from the environment itself (-1 not reached, 0 reached)."""
+        """Vectorised training reward. Sparse: the env's own (-1 not reached, 0 reached).
+        shaped_l2: -||achieved_goal - desired_goal||^2, achieved_goal being the object position after
+        the action (paper Fig. 5)."""
+        if self.reward == "shaped_l2":
+            return -(goal_distance(achieved_goal, desired_goal) ** 2).astype(np.float32)
         return self.unwrapped.compute_reward(achieved_goal, desired_goal, None).astype(np.float32)
 
     def paper_success(self, achieved_goal, desired_goal):
@@ -84,4 +93,5 @@ class GoalEnv:
 def make_env(cfg, render_mode=None):
     return GoalEnv(cfg["env_id"], cfg.get("discard_presolved_goals", True),
                    cfg.get("paper_success_threshold"), render_mode=render_mode,
-                   n_substeps=cfg.get("n_substeps"), distance_threshold=cfg.get("distance_threshold"))
+                   n_substeps=cfg.get("n_substeps"), distance_threshold=cfg.get("distance_threshold"),
+                   reward=cfg.get("reward", "sparse"))

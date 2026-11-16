@@ -1,0 +1,4 @@
+# Paper Fig. 5 (Sec. 4.4): same as pick_place.yaml but trained on the shaped reward -|g - s'_object|^2.
+# Success is still measured with the sparse predicate (paper threshold and env-native 5 cm).
+inherit: pick_place.yaml
+reward: shaped_l2

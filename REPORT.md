@@ -11,6 +11,7 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 
 | Claim (paper) | Verdict | Evidence |
 |---|---|---|
+| Shaped rewards (Fig. 5): with r = −\|g − s′_object\|², neither DDPG nor DDPG+HER solves any task; HER works better with sparse rewards | **Mostly reproduced** | Push and Pick-and-place: 0% for both methods on all 5 seeds; the policies learn not to touch the object (moved in ≤ 0.6% of episodes). Slide: both are worse than with sparse rewards (HER 0.73 vs 0.97), but not zero at the lenient 20 cm (1–3% at 5 cm). See §7. |
 | Bit-flipping (Fig. 1): DQN fails for n > 13 bits; DQN+HER solves up to n = 50 | **Reproduced** | DQN reaches 100% at n = 5 and 10, then 0% for every n from 15 to 50 (5/5 seeds; best epoch at n = 15: 1.3%). DQN+HER ends at 100% on every n from 5 to 50, on 5/5 seeds. See §6. |
 | DDPG+HER learns sparse-reward Push, Slide and Pick-and-place, which vanilla DDPG cannot (Fig. 3) | **Reproduced** | HER reaches 86–100% final success on all three tasks across 5 seeds. DDPG ends at 14% (Push), 10% (Pick-and-place) and 57% (Slide, 20 cm; 22% at 5 cm). DDPG never reaches 90% on any task in any seed. |
 | Vanilla DDPG makes no progress on any task | **Partially reproduced** | Holds on Push for 4/5 seeds and on in-air Pick-and-place goals (1.5% success). It does not hold for Slide under the lenient 20 cm metric, nor for 1/5 Push seeds that learned late. Explained in §4.2. |
@@ -19,7 +20,8 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 | Strategy ablation on Push (Fig. 6): every `future` k solves Push; k = 4–8 is best; k = 1 is below `final`; k > 8 degrades | **Mostly reproduced** | All k reach 100% highest success. Average success rises with k: 0.74 (k=1, below `final` 0.81) → 0.87 (k=4) → 0.90 (k=8). There is no degradation at k=16 (0.90). |
 
 Overall, the paper's central result reproduces cleanly on a modern simulator stack: hindsight relabelling turns
-unsolvable sparse-reward manipulation tasks into ones solved within 1–3M environment steps, and lets DQN
+unsolvable sparse-reward manipulation tasks into ones solved within 1–3M environment steps, works better with
+the sparse reward than with a simple shaped one, and lets DQN
 solve the 50-bit flipping task, where vanilla DQN fails beyond 10 bits. The
 secondary claims about the relative merit of HER strategies reproduce on Push and Pick-and-place but not on
 Slide, and the vanilla-DDPG baseline is somewhat stronger than reported. Both differences trace to
@@ -44,7 +46,7 @@ environment differences documented below.
   both with the paper thresholds (7 cm for Push and Pick-and-place, 20 cm for Slide) and with the env's
   native 5 cm. Seeds 0–4 are used for every condition.
 - **Correctness checks:**
-  - 32 unit tests (8 of them for bit-flipping), covering reward recomputation; future goals always coming strictly after t; relabelling
+  - 34 unit tests (8 for bit-flipping, 2 for the shaped reward), covering reward recomputation; future goals always coming strictly after t; relabelling
     leaving o/o2/ag/ag2/u unchanged; actor bounds; target clipping and finiteness; normaliser NaN-safety;
     and seed reproducibility.
   - A smoke test.
@@ -270,17 +272,76 @@ This matches paper Fig. 1:
 - **Granularity.** We swept n in steps of 5, so the exact failure point is known only to lie between 10 and 15
   bits. That is consistent with the paper's 13.
 
-## 7. Reproduction acceptance criteria (methodology §10)
+## 7. Shaped rewards (Figure R5 ≈ paper Fig. 5)
+
+Paper Sec. 4.4 replaces the sparse reward with shaped rewards of the form λ|g − s_object|^p − |g − s′_object|^p.
+Fig. 5 shows the best one, **r(s, a, g) = −|g − s′_object|²**: "both algorithms fail on all tasks". We
+trained DDPG and DDPG+HER(`final`, the paper's default strategy) on this reward:
+
+- **What changes:** only the training reward (`configs/*_shaped.yaml`, `reward: shaped_l2`). HER recomputes
+  the shaped reward for relabelled goals with the same function.
+- **What stays the same:** all hyperparameters, seeds 0–4, 200 epochs. Success is still measured with the
+  sparse predicates, so the dotted curves are directly comparable to the solid sparse-reward curves of §3.
+- **Size:** 30 runs (3 tasks × 2 methods × 5 seeds).
+
+![R5](figures/R5_shaped_reward.png)
+
+*Solid: sparse reward (the §3 runs). Dotted: shaped reward. Mean ± 1 std over 5 seeds.*
+
+**Table R5.** Final-epoch success, mean ± std over 5 seeds (paper threshold; 5 cm in brackets for Slide).
+
+| Task | DDPG, sparse | DDPG, shaped | HER final, sparse | HER final, shaped | Paper Fig. 5 (both, shaped) |
+|---|---|---|---|---|---|
+| Push | 0.14 ± 0.27 | **0.00 ± 0.00** | 1.00 ± 0.00 | **0.00 ± 0.00** | ~0 |
+| Slide | 0.57 ± 0.13 (0.22) | 0.42 ± 0.13 (0.03) | 0.97 ± 0.02 (0.58) | 0.73 ± 0.07 (0.02) | ~0 |
+| Pick-and-place | 0.10 ± 0.20 | **0.00 ± 0.00** | 0.85 ± 0.12 | **0.00 ± 0.00** | ~0 |
+
+**Behaviour of the final policies** (`scripts/analyze_shaped.py`, 160 held-out episodes per seed,
+`results/summary/shaped_reward_behaviour.csv`). The object is counted as moved if it ends more than 2 cm from
+its start.
+
+| Task | Method | Object moved: sparse → shaped | Final distance to goal: sparse → shaped |
+|---|---|---|---|
+| Push | HER final | 100% → **0.6%** | 2.5 cm → 19.4 cm (start: 19.4 cm) |
+| Pick-and-place | HER final | 92% → **0%** | 6.4 cm → 25.8 cm (start: 25.8 cm) |
+| Slide | HER final | 100% → 99% | 6.5 cm → 17.0 cm (start: 50.1 cm) |
+
+What this shows:
+
+1. **Push and Pick-and-place reproduce Fig. 5 exactly.**
+   - Both methods stay at 0% on every seed for all 8M steps. The best epoch of any seed is 1.5%.
+   - The behaviour check confirms the paper's second explanation: the agent "learn[s] not to touch the box
+     at all". Under −|g − s′|², pushing the object the wrong way is penalised immediately, while leaving it
+     alone costs only a constant. So the policy learns to keep the gripper away from the object.
+   - HER does not help here. Relabelling with achieved goals makes "do nothing" look optimal for those goals
+     too, because the object never moved.
+2. **Slide is a partial exception.**
+   - With the shaped reward, the agents do strike the puck: it moves in 93–99% of episodes. They bring it from
+     50 cm to 17–23 cm from the goal, which counts as success at the paper's lenient 20 cm threshold:
+     DDPG 0.42, HER 0.73.
+   - The strikes are imprecise. At 5 cm both methods succeed in only 1.5–3% of episodes, far below sparse HER
+     (58%). The shaped reward is optimised (the mean distance shrinks), but the success metric is not. That is
+     the paper's first explanation: a mismatch between the optimised reward and the success condition.
+   - The paper's curve is ~0 even at 20 cm. A likely cause is the difference between our DDPG and the paper's
+     DDPG on Slide that we already saw with sparse rewards (§4.2, §4.4): in this environment version, a
+     single strike moves the puck a long way.
+3. **HER is worse with shaped rewards than with sparse ones on every task:** Push 0.00 vs 1.00, Slide 0.73 vs
+   0.97, Pick-and-place 0.00 vs 0.85. This is the paper's headline claim of Sec. 4.4, and it reproduces.
+
+Caveat: the paper also tried λ = 1 and p = 1 (and, in footnote 8, rescaling, clipping and a gripper-to-object
+term). We ran only the variant shown in Fig. 5.
+
+## 8. Reproduction acceptance criteria (methodology §10)
 
 | Gate | Status |
 |---|---|
-| Correctness: relabelling and reward-recompute unit tests pass; evaluation separate from exploration | ✅ 32/32 tests pass; deterministic target-actor evaluation |
+| Correctness: relabelling and reward-recompute unit tests pass; evaluation separate from exploration | ✅ 34/34 tests pass; deterministic target-actor evaluation |
 | Sanity: HER learns FetchReach | ✅ 100% by epoch 2 (2 seeds) |
 | Core: clear, repeatable HER advantage on ≥ 1 sparse task across seeds | ✅ on all 3 tasks, 5/5 seeds each |
 | Strong: Fig. 3 ordering on Push and Slide (HER ≫ DDPG); `future` competitive with `final` | ✅ HER ≫ DDPG on both; `future` ≥ `final` on Push; competitive on Slide (faster, slightly lower final) |
 | Reporting: deviations listed; failures and negative results retained | ✅ REPRODUCTION_LOG.md; all seeds reported, including the DDPG seeds that learned |
 
-## 8. Limitations
+## 9. Limitations
 
 - **Single machine, one process per run.** The 8-worker setup is only emulated (D1), and wall-clock times
   are not comparable with the paper's.
@@ -289,7 +350,7 @@ This matches paper Fig. 1:
   paper's 10 substeps and 20 cm reward.
 - **Not attempted:**
   - the count-based exploration baseline and the single-goal experiment (Fig. 4)
-  - the shaped-reward experiment (Fig. 5)
+  - the other shaped-reward variants of Sec. 4.4 (λ = 1, p = 1, footnote 8); only Fig. 5's −|g − s′|² was run
   - the `episode` and `random` strategies in the ablation (they are implemented and unit-tested)
   - the k-ablation on Slide and Pick-and-place (Push only)
   - physical-robot deployment
@@ -297,13 +358,15 @@ This matches paper Fig. 1:
 - **Evaluation noise.** Each per-epoch value comes from 80 test episodes, so it has a binomial standard
   error of up to about ±5.6 points.
 
-## 9. Reproducing this report
+## 10. Reproducing this report
 
 ```bash
 .venv/bin/python -m pytest                   # unit tests
 scripts/run_all.sh                           # 45 main runs + Push k-ablation (resumable)
 .venv/bin/python scripts/run_bitflip.py -j 22 # bit-flipping: 10 sizes x 2 methods x 5 seeds
 .venv/bin/python scripts/run_sweep.py --tasks slide_paper_env --conditions ddpg her_final her_future_k4 -j 15  # Slide follow-up
+.venv/bin/python scripts/run_sweep.py --tasks push_shaped slide_shaped pick_place_shaped --conditions ddpg her_final -j 30  # Fig. 5
+.venv/bin/python scripts/analyze_shaped.py
 .venv/bin/python scripts/make_plots.py       # figures/ + results/summary/
 .venv/bin/python scripts/analyze_goal_height.py
 MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/her_future_k4/seed_0
