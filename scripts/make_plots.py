@@ -20,6 +20,9 @@ RAW, SUMMARY, FIGS = REPO / "results" / "raw", REPO / "results" / "summary", REP
 TASK_TITLES = {"reach": "FetchReach (sanity)", "push": "Pushing", "slide": "Sliding",
                "pick_place": "Pick-and-place"}
 TASK_ORDER = ["push", "slide", "pick_place", "reach"]
+# Slide follow-up with the paper's env settings (10 substeps, 20 cm training reward). Its env-native
+# success is also 20 cm, so only the paper-threshold metric is summarised for it.
+FOLLOWUP_TASKS = ["slide_paper_env"]
 MAIN = {  # condition -> (label, color, linestyle); categorical slots 1-3 of the reference palette
     "ddpg": ("DDPG", "#eb6834", "--"),
     "her_final": ("DDPG+HER (final)", "#2a78d6", "-"),
@@ -146,10 +149,11 @@ def fig_r2(runs):
 
 def summarize(runs):
     rows, thr_rows = [], []
-    for task in TASK_ORDER:
+    for task in TASK_ORDER + FOLLOWUP_TASKS:
         for cond, seeds in sorted(runs.get(task, {}).items()):
             df0 = next(iter(seeds.values()))[0]
-            for metric in dict.fromkeys([metric_for(task, df0), "test/success_rate"]):
+            metrics = [metric_for(task, df0)] if task in FOLLOWUP_TASKS else [metric_for(task, df0), "test/success_rate"]
+            for metric in dict.fromkeys(metrics):
                 Y, steps = stack(seeds, metric)
                 finals, bests = Y[:, -1], Y.max(1)
                 auc = Y.mean(1)  # normalised area under the success curve (0..1)
@@ -223,6 +227,27 @@ def fig_r3(thresholds):
     axes[0][0].legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(FIGS / "R3_time_to_threshold.png", dpi=160)
+    plt.close(fig)
+
+
+def fig_r4_slide_followup(runs):
+    """Slide under the Gymnasium-Robotics defaults vs the paper's env settings (both scored at 20 cm)."""
+    panels = [("slide", "Slide · env defaults\n20 substeps, 5 cm training reward"),
+              ("slide_paper_env", "Slide · paper settings\n10 substeps, 20 cm training reward")]
+    panels = [(t, title) for t, title in panels if t in runs]
+    if len(panels) < 2:
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.9), sharey=True)
+    for ax, (task, title) in zip(axes, panels):
+        for cond, (label, color, ls) in MAIN.items():
+            if cond in runs[task]:
+                Y, steps = stack(runs[task][cond], "test/success_rate_paper")
+                band(ax, steps / 1e6, Y, color, ls, label)
+        fmt_axes(ax, title, "environment steps (millions)")
+    axes[0].set_ylabel("test success rate (< 20 cm)")
+    axes[1].legend(loc="lower right", fontsize=8.5)
+    fig.tight_layout()
+    fig.savefig(FIGS / "R4_slide_followup.png", dpi=160)
     plt.close(fig)
 
 
@@ -305,6 +330,7 @@ def main():
     fig_r1(runs, "paper")
     fig_r1(runs, "env")
     fig_r2(runs)
+    fig_r4_slide_followup(runs)
     summary, thresholds = summarize(runs)
     fig_r3(thresholds)
     write_markdown(summary)

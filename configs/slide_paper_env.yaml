@@ -1,0 +1,8 @@
+# Slide follow-up: the paper's environment settings instead of the Gymnasium-Robotics defaults.
+# D2: 10 MuJoCo substeps per action (env default 20).
+# D3: the training reward uses the paper's 20 cm Slide threshold (env default 5 cm).
+inherit: paper_ddpg.yaml
+env_id: FetchSlide-v4
+n_substeps: 10
+distance_threshold: 0.20
+paper_success_threshold: 0.20

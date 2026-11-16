@@ -164,6 +164,7 @@ epoch, so they are identical across methods and seeds. The Fig. 1 value is the s
 | 2026-10-25 | Main sweep complete 14:42 (45/45 runs ok, 0 failures); Push k-ablation complete 16:15 (20/20 ok). Pick-and-place goal-height analysis, figures R1–R3, Table R1, videos, REPORT.md. | |
 | 2026-10-25 | **Bug fix in `train.py` launcher (not the algorithm):** the "already finished → skip" check was bypassed under `--resume` (which the sweep always passes), so relaunching a finished run would have retrained it from scratch and overwritten it. Fixed, and added a per-run `flock` so two processes can never train the same run directory. | Found before any finished run was relaunched; no results were affected. Runs started after the fix record a different `source_hash` in `metadata.json`; the training code path is identical. |
 | 2026-11-14 | Bit-flipping (Fig. 1) implemented: DQN, env, 8 new tests (32 total pass). Pilot n = 30 / 50 (HER, 40 epochs) to choose the epoch budget. Sweep: n ∈ {5,…,50} × {dqn, dqn_her_final} × 5 seeds, 100 epochs, 22 parallel, started 10:50. | Finished 14:27 (100/100 ok, 0 failures). Figure R0, Table R0 (REPORT.md §6). |
+| 2026-11-15 | **Slide follow-up (D2 + D3 removed):** `configs/slide_paper_env.yaml` sets `n_substeps: 10` and `distance_threshold: 0.20` on FetchSlide-v4. `GoalEnv` gained optional overrides, applied after construction because the Fetch constructors hard-code both values; only the one-off settling steps at model load still use 20 substeps. 15 runs (DDPG, HER final, HER future k=4 × seeds 0–4), 200 epochs, 15 parallel, 16:46–19:46 (100% ok). Figure R4, REPORT.md §4.4. | Result: `final` 0.90 ± 0.03, `future` 0.86 ± 0.06, **DDPG 0.83 ± 0.10** (20 cm). The final-vs-future difference persists; the 20 cm reward lets DDPG learn. A random policy succeeds 0.7–1.0% at 20 cm and 0% at 5 cm. |
 
 ## 6. Results
 
@@ -178,6 +179,9 @@ Final-epoch test success, mean ± std over seeds 0–4 (paper threshold / env-na
 | Slide | 0.57 ± 0.13 / 0.22 ± 0.07 | 0.97 ± 0.02 / 0.58 ± 0.06 | 0.86 ± 0.09 / 0.49 ± 0.10 |
 | Pick-and-place | 0.10 ± 0.20 / 0.09 ± 0.19 | 0.85 ± 0.12 / 0.82 ± 0.13 | 1.00 ± 0.00 / 1.00 ± 0.00 |
 
+Slide follow-up with the paper's env settings (10 substeps, 20 cm training reward), success < 20 cm: DDPG 0.83 ± 0.10,
+HER final 0.90 ± 0.03, HER future k=4 0.86 ± 0.06. HER reaches 90% in 3.1–3.3M steps vs 5.8M for DDPG.
+
 Push ablation, average success over training: final 0.81, future k=1 0.74, k=2 0.83, k=4 0.87, k=8 0.90, k=16 0.90.
 
 Bit-flipping (Fig. 1), final-epoch test success over seeds 0–4 (std = 0 everywhere):
@@ -191,5 +195,5 @@ Bit-flipping (Fig. 1), final-epoch test success over seeds 0–4 (std = 0 everyw
 |---|---|
 | **Reproduced** | Bit-flipping: DQN fails beyond 10 bits (paper: more than 13), DQN+HER solves up to 50 bits on 5/5 seeds. HER ≫ DDPG under sparse rewards on Push, Slide and Pick-and-place (5/5 seeds each; DDPG never reaches 90%). `future` faster than `final` on all three tasks; `future` ≫ `final` on Pick-and-place. Push ablation: all strategies solve Push, `future` k ≥ 2 beats `final`, k=1 is below `final`. |
 | **Partially reproduced** | DDPG "fails on all tasks": true for 4/5 Push seeds and for in-air Pick-and-place goals (1.5%). One Push seed learned late (68%), one Pick-and-place seed learned table goals only, and Slide DDPG reaches 57% at 20 cm (22% at 5 cm). The ablation's best k is 4–8, but there is no degradation at k=16 on Push. |
-| **Not reproduced** | `final` failing on Slide (paper ≈ 40%): our `final` reaches 97 ± 2%, with every seed peaking at 100%. |
+| **Not reproduced** | `final` failing on Slide (paper ≈ 40%): our `final` reaches 97 ± 2%, with every seed peaking at 100%. It is still 90 ± 3% with the paper's 10 substeps and 20 cm reward (follow-up), so D2/D3 do not explain the gap. |
 | **Environment/version differences** | D1 (batch emulation), D2 (20 substeps), D3 (5 cm training reward), D7 (50% table goals in Pick-and-place, no demo state); see REPORT.md §4 for how each bears on the differences. |

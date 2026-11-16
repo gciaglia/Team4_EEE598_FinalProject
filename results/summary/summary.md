@@ -34,3 +34,6 @@ paper_threshold = 7 cm (Push, Pick-and-place) / 20 cm (Slide); env_native = 5 cm
 | reach | ddpg | env_native | 0 1 | 10 | 1.00 ± 0.00 | 1.00 | 0.89 ± 0.04 | 0.10 | 2 |
 | reach | her_final | env_native | 0 1 | 10 | 1.00 ± 0.00 | 1.00 | 0.94 ± 0.01 | 0.12 | 2 |
 | reach | her_future_k4 | env_native | 0 1 | 10 | 1.00 ± 0.00 | 1.00 | 0.97 ± 0.00 | 0.12 | 2 |
+| slide_paper_env | ddpg | paper_threshold | 0 1 2 3 4 | 200 | 0.82 ± 0.10 | 0.92 | 0.55 ± 0.07 | 2.78 | 5 |
+| slide_paper_env | her_final | paper_threshold | 0 1 2 3 4 | 200 | 0.90 ± 0.03 | 0.93 | 0.71 ± 0.03 | 2.86 | 5 |
+| slide_paper_env | her_future_k4 | paper_threshold | 0 1 2 3 4 | 200 | 0.86 ± 0.06 | 0.92 | 0.70 ± 0.02 | 2.78 | 5 |

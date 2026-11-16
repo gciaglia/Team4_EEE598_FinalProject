@@ -25,9 +25,16 @@ def goal_distance(a, b):
 
 class GoalEnv:
     def __init__(self, env_id, discard_presolved_goals=True, paper_success_threshold=None,
-                 render_mode=None):
+                 render_mode=None, n_substeps=None, distance_threshold=None):
         self.env = gym.make(env_id, render_mode=render_mode)
         self.unwrapped = self.env.unwrapped
+        # Optional overrides for the paper-environment follow-up (the Fetch constructors hard-code
+        # both values). They are applied after construction, so only the one-off settling steps at
+        # model load use the default substeps; every reset and step uses the override.
+        if n_substeps is not None:
+            self.unwrapped.n_substeps = int(n_substeps)
+        if distance_threshold is not None:
+            self.unwrapped.distance_threshold = float(distance_threshold)
         assert self.unwrapped.reward_type == "sparse", "paper uses sparse binary rewards"
         self.env_id = env_id
         self.T = self.env.spec.max_episode_steps
@@ -76,4 +83,5 @@ class GoalEnv:
 
 def make_env(cfg, render_mode=None):
     return GoalEnv(cfg["env_id"], cfg.get("discard_presolved_goals", True),
-                   cfg.get("paper_success_threshold"), render_mode=render_mode)
+                   cfg.get("paper_success_threshold"), render_mode=render_mode,
+                   n_substeps=cfg.get("n_substeps"), distance_threshold=cfg.get("distance_threshold"))

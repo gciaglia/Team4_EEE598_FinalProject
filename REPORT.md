@@ -15,7 +15,7 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 | DDPG+HER learns sparse-reward Push, Slide and Pick-and-place, which vanilla DDPG cannot (Fig. 3) | **Reproduced** | HER reaches 86–100% final success on all three tasks across 5 seeds. DDPG ends at 14% (Push), 10% (Pick-and-place) and 57% (Slide, 20 cm; 22% at 5 cm). DDPG never reaches 90% on any task in any seed. |
 | Vanilla DDPG makes no progress on any task | **Partially reproduced** | Holds on Push for 4/5 seeds and on in-air Pick-and-place goals (1.5% success). It does not hold for Slide under the lenient 20 cm metric, nor for 1/5 Push seeds that learned late. Explained in §4.2. |
 | `future` (k=4) is at least as good as `final` and learns faster (Fig. 3, 6) | **Reproduced** for Push and Pick-and-place | `future` reaches 90% in 1.4M (Push) and 2.4M (Pick-and-place) steps vs 2.0M and 6.6M for `final`. On Pick-and-place, `future` reaches 100% on 5/5 seeds; `final` gets 85 ± 12%. |
-| `future` is the only strategy that solves Slide (`final` ≈ 40%) | **Not reproduced** | Our `final` solves Slide: 97 ± 2% final, every seed peaks at 100% (20 cm). `future` is faster to 90% (1.8M vs 2.2M steps) but ends lower (86 ± 9%). |
+| `future` is the only strategy that solves Slide (`final` ≈ 40%) | **Not reproduced** | Our `final` solves Slide: 97 ± 2% final, every seed peaks at 100% (20 cm). `future` is faster to 90% (1.8M vs 2.2M steps) but ends lower (86 ± 9%). A follow-up with the paper's 10 substeps and 20 cm training reward gives the same picture: `final` 90 ± 3%, `future` 86 ± 6% (§4.4). |
 | Strategy ablation on Push (Fig. 6): every `future` k solves Push; k = 4–8 is best; k = 1 is below `final`; k > 8 degrades | **Mostly reproduced** | All k reach 100% highest success. Average success rises with k: 0.74 (k=1, below `final` 0.81) → 0.87 (k=4) → 0.90 (k=8). There is no degradation at k=16 (0.90). |
 
 Overall, the paper's central result reproduces cleanly on a modern simulator stack: hindsight relabelling turns
@@ -151,6 +151,56 @@ We have not isolated the cause. Two of our deviations could matter here:
 Both strategies use identical code apart from the goal-index sampler (unit-tested), so a bug that affects
 only one strategy is unlikely.
 
+### 4.4 Follow-up: Slide with the paper's environment settings (Figure R4)
+
+To test whether D2 and D3 cause the Slide differences, we re-ran all three Slide methods with the paper's
+settings:
+
+- **Substeps:** 10 MuJoCo substeps per action instead of 20.
+- **Training reward:** the paper's 20 cm Slide threshold instead of the env's 5 cm.
+
+Everything else, including the seeds, is identical (`configs/slide_paper_env.yaml`;
+results in `results/raw/slide_paper_env/`). That makes 15 runs of 200 epochs each.
+
+![R4](figures/R4_slide_followup.png)
+
+**Table R4.** Slide, success < 20 cm, mean ± std over 5 seeds.
+
+| Setting | Method | Final | AUC | Steps to 50% (median) | Steps to 90% (median, seeds) |
+|---|---|---|---|---|---|
+| Env defaults (20 substeps, 5 cm reward) | DDPG | 0.57 ± 0.13 | 0.20 | 6.5M | never (0/5) |
+| | HER final | 0.97 ± 0.02 | 0.80 | 1.2M | 2.2M (5/5) |
+| | HER future k=4 | 0.86 ± 0.09 | 0.79 | 1.0M | 1.8M (5/5) |
+| **Paper settings (10 substeps, 20 cm reward)** | DDPG | 0.83 ± 0.10 | 0.55 | 2.2M | 5.8M (5/5) |
+| | HER final | 0.90 ± 0.03 | 0.71 | 1.4M | 3.1M (5/5) |
+| | HER future k=4 | 0.86 ± 0.06 | 0.70 | 1.5M | 3.3M (5/5) |
+
+What the follow-up shows:
+
+1. **The environment settings do not explain the `final` vs `future` gap.** Under the paper's settings,
+   `final` still solves Slide (0.90 ± 0.03, against the paper's ~0.40), and `future` is no better than
+   `final`. This claim stays **not reproduced**.
+2. **A 20 cm training reward makes Slide much easier for plain DDPG.**
+   - Under the paper's settings, DDPG reaches 0.83 ± 0.10, and every seed passes 90% at some point.
+   - Under the env defaults, DDPG reaches 0.57, and no seed ever reaches 90%.
+   - The reason is how often the reward appears. A random policy succeeds at 20 cm about 1% of the time
+     (0.7% here, from 300 random-policy episodes per setting), but essentially never at 5 cm. With a 20 cm
+     reward, those chance successes give DDPG a weak learning signal from the start.
+   - With this reward, the paper's "DDPG fails on Slide" is contradicted even more strongly than in §4.2.
+3. **HER still helps.** It reaches 50% about 1.5× sooner (1.4–1.5M vs 2.2M steps) and 90% about 1.8× sooner
+   (3.1–3.3M vs 5.8M), with a higher AUC (0.70 vs 0.55). The advantage is in sample efficiency, not in
+   final success.
+4. **The task gets slower to learn, not easier for HER.** With 10 substeps, each action moves the gripper
+   for half as long. HER needs 3.1M steps to reach 90%, against 2.2M under the env defaults.
+
+The most likely remaining sources of the gap with the paper are:
+
+- **D1:** batch emulation instead of 8 averaged workers.
+- **Simulator changes:** MuJoCo 1.5 vs 3.3 contact and friction models, and the v4 Slide table geometry and
+  friction.
+
+The follow-up cannot separate these.
+
 ## 5. HER strategy ablation on Push (Figure R2 ≈ paper Fig. 6)
 
 ![R2](figures/R2_strategy_ablation_push.png)
@@ -235,7 +285,8 @@ This matches paper Fig. 1:
 - **Single machine, one process per run.** The 8-worker setup is only emulated (D1), and wall-clock times
   are not comparable with the paper's.
 - **Modern environment differences.** D2, D3 and D7 change the task difficulty in both directions. We report
-  both success thresholds, but the training reward always uses 5 cm.
+  both success thresholds. The main runs train on the 5 cm reward; only the Slide follow-up (§4.4) uses the
+  paper's 10 substeps and 20 cm reward.
 - **Not attempted:**
   - the count-based exploration baseline and the single-goal experiment (Fig. 4)
   - the shaped-reward experiment (Fig. 5)
@@ -252,6 +303,7 @@ This matches paper Fig. 1:
 .venv/bin/python -m pytest                   # unit tests
 scripts/run_all.sh                           # 45 main runs + Push k-ablation (resumable)
 .venv/bin/python scripts/run_bitflip.py -j 22 # bit-flipping: 10 sizes x 2 methods x 5 seeds
+.venv/bin/python scripts/run_sweep.py --tasks slide_paper_env --conditions ddpg her_final her_future_k4 -j 15  # Slide follow-up
 .venv/bin/python scripts/make_plots.py       # figures/ + results/summary/
 .venv/bin/python scripts/analyze_goal_height.py
 MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/her_future_k4/seed_0
