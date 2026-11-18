@@ -25,6 +25,8 @@ TASK_ORDER = ["push", "slide", "pick_place", "reach"]
 FOLLOWUP_TASKS = ["slide_paper_env"]
 # Paper Fig. 5: the same tasks trained on the shaped reward -|g - s'_object|^2 (success still sparse).
 SHAPED_TASKS = {"push": "push_shaped", "slide": "slide_shaped", "pick_place": "pick_place_shaped"}
+# Paper Fig. 4: the same tasks with one goal identical in every episode.
+SINGLE_GOAL_TASKS = {"push": "push_single_goal", "slide": "slide_single_goal", "pick_place": "pick_place_single_goal"}
 MAIN = {  # condition -> (label, color, linestyle); categorical slots 1-3 of the reference palette
     "ddpg": ("DDPG", "#eb6834", "--"),
     "her_final": ("DDPG+HER (final)", "#2a78d6", "-"),
@@ -151,7 +153,7 @@ def fig_r2(runs):
 
 def summarize(runs):
     rows, thr_rows = [], []
-    for task in TASK_ORDER + FOLLOWUP_TASKS + list(SHAPED_TASKS.values()):
+    for task in TASK_ORDER + FOLLOWUP_TASKS + list(SHAPED_TASKS.values()) + list(SINGLE_GOAL_TASKS.values()):
         for cond, seeds in sorted(runs.get(task, {}).items()):
             df0 = next(iter(seeds.values()))[0]
             metrics = [metric_for(task, df0)] if task in FOLLOWUP_TASKS else [metric_for(task, df0), "test/success_rate"]
@@ -253,16 +255,16 @@ def fig_r4_slide_followup(runs):
     plt.close(fig)
 
 
-def fig_r5_shaped(runs):
-    """Paper Fig. 5: sparse vs shaped training reward, DDPG and DDPG+HER(final); paper-threshold success."""
-    tasks = [t for t in ["push", "slide", "pick_place"] if t in runs and SHAPED_TASKS[t] in runs]
+def fig_variant_vs_main(runs, variant, tags, filename):
+    """DDPG and DDPG+HER(final) on the main multi-goal sparse runs (solid) vs a variant (dotted)."""
+    tasks = [t for t in ["push", "slide", "pick_place"] if t in runs and variant[t] in runs]
     if not tasks:
         return
     fig, axes = plt.subplots(1, len(tasks), figsize=(4.4 * len(tasks), 3.7), squeeze=False)
     for ax, task in zip(axes[0], tasks):
         for cond in ("ddpg", "her_final"):
             label, color, _ = MAIN[cond]
-            for src, ls, tag in ((task, "-", "sparse"), (SHAPED_TASKS[task], ":", "shaped")):
+            for src, ls, tag in ((task, "-", tags[0]), (variant[task], ":", tags[1])):
                 if cond in runs.get(src, {}):
                     Y, steps = stack(runs[src][cond], "test/success_rate_paper")
                     band(ax, steps / 1e6, Y, color, ls, f"{label}, {tag}")
@@ -271,8 +273,18 @@ def fig_r5_shaped(runs):
     axes[0][0].set_ylabel("test success rate")
     axes[0][-1].legend(loc="upper left", fontsize=8)
     fig.tight_layout()
-    fig.savefig(FIGS / "R5_shaped_reward.png", dpi=160)
+    fig.savefig(FIGS / filename, dpi=160)
     plt.close(fig)
+
+
+def fig_r5_shaped(runs):
+    """Paper Fig. 5: sparse vs shaped training reward."""
+    fig_variant_vs_main(runs, SHAPED_TASKS, ("sparse", "shaped"), "R5_shaped_reward.png")
+
+
+def fig_r6_single_goal(runs):
+    """Paper Fig. 4: multi-goal (Fig. 3 runs) vs one fixed goal."""
+    fig_variant_vs_main(runs, SINGLE_GOAL_TASKS, ("multi-goal", "single goal"), "R6_single_goal.png")
 
 
 def write_markdown(summary):
@@ -356,6 +368,7 @@ def main():
     fig_r2(runs)
     fig_r4_slide_followup(runs)
     fig_r5_shaped(runs)
+    fig_r6_single_goal(runs)
     summary, thresholds = summarize(runs)
     fig_r3(thresholds)
     write_markdown(summary)

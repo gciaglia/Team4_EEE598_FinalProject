@@ -14,7 +14,7 @@ reproduced verdicts are in [REPORT.md](REPORT.md).
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m pytest            # 34 unit tests
+.venv/bin/python -m pytest            # 37 unit tests
 .venv/bin/python scripts/smoke_test.py # ~10 s end-to-end check on FetchReach
 ```
 

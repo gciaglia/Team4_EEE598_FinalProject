@@ -1,0 +1,5 @@
+# Paper Fig. 4 (Sec. 4.3): same as slide.yaml, but the goal is identical in every episode
+# (training and test). Object start positions are still randomised.
+# Goal = centre of the env's goal distribution + this offset (metres).
+inherit: slide.yaml
+fixed_goal_offset: [0.10, 0.10, 0.00]

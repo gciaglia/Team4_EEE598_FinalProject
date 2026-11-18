@@ -25,7 +25,8 @@ def goal_distance(a, b):
 
 class GoalEnv:
     def __init__(self, env_id, discard_presolved_goals=True, paper_success_threshold=None,
-                 render_mode=None, n_substeps=None, distance_threshold=None, reward="sparse"):
+                 render_mode=None, n_substeps=None, distance_threshold=None, reward="sparse",
+                 fixed_goal_offset=None):
         self.env = gym.make(env_id, render_mode=render_mode)
         self.unwrapped = self.env.unwrapped
         # Optional overrides for the paper-environment follow-up (the Fetch constructors hard-code
@@ -52,19 +53,36 @@ class GoalEnv:
         self.discard_presolved_goals = discard_presolved_goals
         # A start counts as pre-solved under the stricter of the two success predicates we report.
         self._presolve_thr = max(self.env_threshold, paper_success_threshold or 0.0)
-        obs, _ = self.env.reset(seed=0)
+        # Single-goal setting (paper Sec. 4.3, Fig. 4): every episode uses the same goal. The goal is
+        # given as an offset from the centre of the env's goal distribution (initial gripper xy +
+        # target_offset, at the object's resting height), so it lies inside the normal goal range.
+        self.fixed_goal = None
+        if fixed_goal_offset is not None:
+            u = self.unwrapped
+            centre = np.r_[u.initial_gripper_xpos[:2] + np.broadcast_to(u.target_offset, (3,))[:2], u.height_offset]
+            self.fixed_goal = (centre + np.asarray(fixed_goal_offset, dtype=np.float64)).astype(np.float64)
+        obs, _ = self.reset(seed=0)
+        self.n_presolved_discarded = 0
         self.dims = {"o": obs["observation"].shape[0], "g": obs["desired_goal"].shape[0],
                      "u": self.action_space.shape[0]}
         self.n_presolved_discarded = 0
 
+    def _apply_fixed_goal(self, obs):
+        if self.fixed_goal is None:
+            return obs
+        self.unwrapped.goal = self.fixed_goal.copy()
+        return self.unwrapped._get_obs()
+
     def reset(self, seed=None):
         obs, info = self.env.reset(seed=seed)
+        obs = self._apply_fixed_goal(obs)
         if self.discard_presolved_goals:
             for _ in range(MAX_PRESOLVED_RESAMPLES):
                 if goal_distance(obs["achieved_goal"], obs["desired_goal"]) > self._presolve_thr:
                     break
                 self.n_presolved_discarded += 1
                 obs, info = self.env.reset()  # continue the seeded RNG stream
+                obs = self._apply_fixed_goal(obs)
         return obs, info
 
     def step(self, action):
@@ -94,4 +112,4 @@ def make_env(cfg, render_mode=None):
     return GoalEnv(cfg["env_id"], cfg.get("discard_presolved_goals", True),
                    cfg.get("paper_success_threshold"), render_mode=render_mode,
                    n_substeps=cfg.get("n_substeps"), distance_threshold=cfg.get("distance_threshold"),
-                   reward=cfg.get("reward", "sparse"))
+                   reward=cfg.get("reward", "sparse"), fixed_goal_offset=cfg.get("fixed_goal_offset"))

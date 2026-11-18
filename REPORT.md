@@ -11,6 +11,7 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 
 | Claim (paper) | Verdict | Evidence |
 |---|---|---|
+| Single goal (Fig. 4): DDPG+HER ≫ DDPG even with one fixed goal; HER learns faster with multiple goals | **Partially reproduced** | Slide: HER 0.95 vs DDPG 0.66, and multi-goal HER is faster (2.2M vs 2.6M steps to 90%). Push: HER is faster (1.6M vs 2.3M to 90%), but DDPG also reaches 100%, and single-goal HER is *faster* than multi-goal. Pick-and-place (goal in the air): both 0%. That is consistent with the paper's footnote 3, since we have no demonstration start state. See §8. |
 | Shaped rewards (Fig. 5): with r = −\|g − s′_object\|², neither DDPG nor DDPG+HER solves any task; HER works better with sparse rewards | **Mostly reproduced** | Push and Pick-and-place: 0% for both methods on all 5 seeds; the policies learn not to touch the object (moved in ≤ 0.6% of episodes). Slide: both are worse than with sparse rewards (HER 0.73 vs 0.97), but not zero at the lenient 20 cm (1–3% at 5 cm). See §7. |
 | Bit-flipping (Fig. 1): DQN fails for n > 13 bits; DQN+HER solves up to n = 50 | **Reproduced** | DQN reaches 100% at n = 5 and 10, then 0% for every n from 15 to 50 (5/5 seeds; best epoch at n = 15: 1.3%). DQN+HER ends at 100% on every n from 5 to 50, on 5/5 seeds. See §6. |
 | DDPG+HER learns sparse-reward Push, Slide and Pick-and-place, which vanilla DDPG cannot (Fig. 3) | **Reproduced** | HER reaches 86–100% final success on all three tasks across 5 seeds. DDPG ends at 14% (Push), 10% (Pick-and-place) and 57% (Slide, 20 cm; 22% at 5 cm). DDPG never reaches 90% on any task in any seed. |
@@ -46,7 +47,7 @@ environment differences documented below.
   both with the paper thresholds (7 cm for Push and Pick-and-place, 20 cm for Slide) and with the env's
   native 5 cm. Seeds 0–4 are used for every condition.
 - **Correctness checks:**
-  - 34 unit tests (8 for bit-flipping, 2 for the shaped reward), covering reward recomputation; future goals always coming strictly after t; relabelling
+  - 37 unit tests (8 for bit-flipping, 2 for the shaped reward, 3 for the single-goal setting), covering reward recomputation; future goals always coming strictly after t; relabelling
     leaving o/o2/ag/ag2/u unchanged; actor bounds; target clipping and finiteness; normaliser NaN-safety;
     and seed reproducibility.
   - A smoke test.
@@ -331,17 +332,82 @@ What this shows:
 Caveat: the paper also tried λ = 1 and p = 1 (and, in footnote 8, rescaling, clipping and a gripper-to-object
 term). We ran only the variant shown in Fig. 5.
 
-## 8. Reproduction acceptance criteria (methodology §10)
+## 8. Single goal (Figure R6 ≈ paper Fig. 4)
+
+Paper Sec. 4.3 repeats the Fig. 3 experiment "but the goal state is identical in all episodes". It finds:
+
+- DDPG+HER is much better than DDPG.
+- HER learns faster with multiple goals, "so in practice it is advisable to train on multiple goals even if
+  we care only about one of them".
+
+The paper does not say which goal it used. Our setup:
+
+- **Goal:** one fixed goal per task (`configs/*_single_goal.yaml`), used in every training and test episode.
+  It is the centre of the env's goal distribution plus (10 cm, 10 cm) in x–y.
+  - Push and Slide: on the table.
+  - Pick-and-place: 20 cm above the table, because the paper's pick-and-place goals are always in the air.
+- **Object start:** still randomised. As in all our runs, starts already within the success threshold are
+  resampled.
+- **Runs:** DDPG and DDPG+HER(`final`, the paper's default) × 3 tasks × seeds 0–4, 200 epochs, with
+  everything else identical to §3. That makes 30 runs.
+
+![R6](figures/R6_single_goal.png)
+
+*Solid: multi-goal (the §3 runs). Dotted: single goal. Mean ± 1 std over 5 seeds, paper thresholds.*
+
+**Table R6.** Final-epoch success (mean ± std over 5 seeds) and median steps to 90% success (seeds reaching it).
+
+| Task | Setting | DDPG final | HER final | DDPG to 90% | HER to 90% |
+|---|---|---|---|---|---|
+| Push | multi-goal | 0.14 ± 0.27 | 1.00 ± 0.00 | never (0/5) | 2.0M (5/5) |
+| Push | **single goal** | **1.00 ± 0.00** | 1.00 ± 0.00 | 2.3M (5/5) | **1.6M** (5/5) |
+| Slide | multi-goal | 0.57 ± 0.13 | 0.97 ± 0.02 | never (0/5) | 2.2M (5/5) |
+| Slide | **single goal** | 0.66 ± 0.21 | **0.95 ± 0.07** | 3.5M (2/5) | 2.6M (5/5) |
+| Pick-and-place | multi-goal | 0.10 ± 0.20 | 0.85 ± 0.12 | never (0/5) | 6.6M (3/5) |
+| Pick-and-place | **single goal (in air)** | **0.00 ± 0.00** | **0.00 ± 0.00** | never | never |
+
+What this shows:
+
+1. **HER beats DDPG with a single goal on Push and Slide, but by less than in the paper.**
+   - Slide: HER ends at 0.95 against 0.66, reaches 90% on all 5 seeds (DDPG: 2), and has a higher AUC
+     (0.71 vs 0.36). This reproduces.
+   - Push: DDPG also solves the task (100% on 5/5 seeds). HER is faster, reaching 90% in 1.6M steps against
+     2.3M, but the gap is far smaller than the paper's "DDPG fails".
+   - A plausible reason: with one goal, every chance success of plain DDPG is a success for the very goal it is
+     trained on, so it is no longer a rare signal spread over a continuum of goals. With 8M steps, this is
+     enough for DDPG on Push. This is the same pattern of a stronger-than-reported DDPG that we saw in §4.2.
+2. **Pick-and-place with a single in-air goal fails for both methods.**
+   - Every seed ends at 0%. The object stays where it started: the final distance to the goal over the last
+     10 epochs is 27.9–31.6 cm, against a 27.7 cm mean at the start.
+   - This matches the paper's footnote 3: "we could not successfully train any policies for this task without
+     using the demonstration state", and training is possible without it "if only the goal position is
+     sometimes on the table and sometimes in the air".
+   - We have no demonstration state (D7), and with a single goal there are no table goals. With HER `final`,
+     the relabelled goals are wherever the object ended, which is almost always on the table, so the agent
+     never sees a reward for lifting.
+   - So this result is consistent with the paper's own account. It is not a contradiction of Fig. 4, which
+     was run with the demonstration state.
+3. **Is HER faster with multiple goals?** It depends on the task:
+   - Pick-and-place: yes, emphatically (0.85 vs 0.00).
+   - Slide: slightly (2.2M vs 2.6M steps to 90%, AUC 0.80 vs 0.71).
+   - Push: no. Single-goal HER is faster (1.6M vs 2.0M to 90%).
+   - So the paper's recommendation to train on multiple goals holds overall. Its strongest support comes from
+     Pick-and-place, where the multi-goal distribution acts as a curriculum (table goals first, then lifting).
+
+A natural follow-up is to add the paper's demonstration start state (the object starts in the gripper in half
+of the episodes) and re-run single-goal Pick-and-place. This was not done.
+
+## 9. Reproduction acceptance criteria (methodology §10)
 
 | Gate | Status |
 |---|---|
-| Correctness: relabelling and reward-recompute unit tests pass; evaluation separate from exploration | ✅ 34/34 tests pass; deterministic target-actor evaluation |
+| Correctness: relabelling and reward-recompute unit tests pass; evaluation separate from exploration | ✅ 37/37 tests pass; deterministic target-actor evaluation |
 | Sanity: HER learns FetchReach | ✅ 100% by epoch 2 (2 seeds) |
 | Core: clear, repeatable HER advantage on ≥ 1 sparse task across seeds | ✅ on all 3 tasks, 5/5 seeds each |
 | Strong: Fig. 3 ordering on Push and Slide (HER ≫ DDPG); `future` competitive with `final` | ✅ HER ≫ DDPG on both; `future` ≥ `final` on Push; competitive on Slide (faster, slightly lower final) |
 | Reporting: deviations listed; failures and negative results retained | ✅ REPRODUCTION_LOG.md; all seeds reported, including the DDPG seeds that learned |
 
-## 9. Limitations
+## 10. Limitations
 
 - **Single machine, one process per run.** The 8-worker setup is only emulated (D1), and wall-clock times
   are not comparable with the paper's.
@@ -349,7 +415,8 @@ term). We ran only the variant shown in Fig. 5.
   both success thresholds. The main runs train on the 5 cm reward; only the Slide follow-up (§4.4) uses the
   paper's 10 substeps and 20 cm reward.
 - **Not attempted:**
-  - the count-based exploration baseline and the single-goal experiment (Fig. 4)
+  - the count-based exploration baseline (Fig. 3, 4)
+  - the demonstration start state for Pick-and-place (D7), which leaves single-goal Pick-and-place unsolved (§8)
   - the other shaped-reward variants of Sec. 4.4 (λ = 1, p = 1, footnote 8); only Fig. 5's −|g − s′|² was run
   - the `episode` and `random` strategies in the ablation (they are implemented and unit-tested)
   - the k-ablation on Slide and Pick-and-place (Push only)
@@ -358,7 +425,7 @@ term). We ran only the variant shown in Fig. 5.
 - **Evaluation noise.** Each per-epoch value comes from 80 test episodes, so it has a binomial standard
   error of up to about ±5.6 points.
 
-## 10. Reproducing this report
+## 11. Reproducing this report
 
 ```bash
 .venv/bin/python -m pytest                   # unit tests
@@ -367,6 +434,7 @@ scripts/run_all.sh                           # 45 main runs + Push k-ablation (r
 .venv/bin/python scripts/run_sweep.py --tasks slide_paper_env --conditions ddpg her_final her_future_k4 -j 15  # Slide follow-up
 .venv/bin/python scripts/run_sweep.py --tasks push_shaped slide_shaped pick_place_shaped --conditions ddpg her_final -j 30  # Fig. 5
 .venv/bin/python scripts/analyze_shaped.py
+.venv/bin/python scripts/run_sweep.py --tasks push_single_goal slide_single_goal pick_place_single_goal --conditions ddpg her_final -j 30  # Fig. 4
 .venv/bin/python scripts/make_plots.py       # figures/ + results/summary/
 .venv/bin/python scripts/analyze_goal_height.py
 MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/her_future_k4/seed_0

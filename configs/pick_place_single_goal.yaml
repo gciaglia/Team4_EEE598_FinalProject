@@ -1,0 +1,5 @@
+# Paper Fig. 4 (Sec. 4.3): same as pick_place.yaml, but the goal is identical in every episode
+# (training and test). Object start positions are still randomised.
+# Goal = centre of the env's goal distribution + this offset (metres); 20 cm above the table, since the paper's pick-and-place goals are in the air.
+inherit: pick_place.yaml
+fixed_goal_offset: [0.10, 0.10, 0.20]
