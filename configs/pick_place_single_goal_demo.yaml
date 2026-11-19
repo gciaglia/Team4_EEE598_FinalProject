@@ -1,0 +1,5 @@
+# Paper Fig. 4 for pick-and-place with the paper's demonstration start state (Sec. 4.1, footnote 3):
+# half of the *training* episodes start from a single recorded state with the box grasped.
+# Test episodes always start normally. Single fixed goal in the air, as in pick_place_single_goal.yaml.
+inherit: pick_place_single_goal.yaml
+demo_start_prob: 0.5

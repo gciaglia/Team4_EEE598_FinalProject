@@ -3,8 +3,8 @@
 The modern env places the goal on the table in ~50% of episodes (paper: always in the air,
 10-45 cm). A policy that can only push is capped near 50% overall; this script checks that.
 
-python scripts/analyze_goal_height.py [--episodes 400]
-Writes results/summary/pick_place_goal_height.csv
+python scripts/analyze_goal_height.py [--task pick_place] [--episodes 400]
+Writes results/summary/<task>_goal_height.csv
 """
 import argparse
 import sys
@@ -26,13 +26,14 @@ REPO = Path(__file__).resolve().parents[1]
 ON_TABLE_MARGIN = 0.01  # goal z within 1 cm of the object's resting height counts as "on the table"
 
 p = argparse.ArgumentParser()
+p.add_argument("--task", default="pick_place")
 p.add_argument("--episodes", type=int, default=400)
 p.add_argument("--model", default="final_model.pt")
 args = p.parse_args()
 torch.set_num_threads(1)
 
 rows = []
-for run in sorted((REPO / "results" / "raw" / "pick_place").glob("*/seed_*")):
+for run in sorted((REPO / "results" / "raw" / args.task).glob("*/seed_*")):
     if not (run / args.model).exists():
         continue
     cfg = yaml.safe_load((run / "config.yaml").read_text())
@@ -57,7 +58,7 @@ for run in sorted((REPO / "results" / "raw" / "pick_place").glob("*/seed_*")):
     print(rows[-1], flush=True)
 
 df = pd.DataFrame(rows)
-out = REPO / "results" / "summary" / "pick_place_goal_height.csv"
+out = REPO / "results" / "summary" / f"{args.task}_goal_height.csv"
 df.to_csv(out, index=False)
 print(df.groupby("condition").agg(["mean", "std"]).round(3).T.to_string())
 print(f"wrote {out}")

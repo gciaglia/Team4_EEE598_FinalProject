@@ -42,7 +42,11 @@ def config_hash(cfg):
 def condition_name(cfg):
     her = cfg["her"]
     if her["strategy"] == "none":
-        return "ddpg"
-    if her["strategy"] == "final":
-        return "her_final"
-    return f"her_{her['strategy']}_k{her['k']}"
+        name = "ddpg"
+    elif her["strategy"] == "final":
+        name = "her_final"
+    else:
+        name = f"her_{her['strategy']}_k{her['k']}"
+    if (cfg.get("count_based") or {}).get("enabled"):
+        name += "_count"
+    return name

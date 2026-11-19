@@ -27,10 +27,13 @@ FOLLOWUP_TASKS = ["slide_paper_env"]
 SHAPED_TASKS = {"push": "push_shaped", "slide": "slide_shaped", "pick_place": "pick_place_shaped"}
 # Paper Fig. 4: the same tasks with one goal identical in every episode.
 SINGLE_GOAL_TASKS = {"push": "push_single_goal", "slide": "slide_single_goal", "pick_place": "pick_place_single_goal"}
+# Pick-and-place with the paper's demonstration start state (half the training episodes start grasped).
+DEMO_TASKS = {"pick_place": "pick_place_demo", "pick_place_single_goal": "pick_place_single_goal_demo"}
 MAIN = {  # condition -> (label, color, linestyle); categorical slots 1-3 of the reference palette
     "ddpg": ("DDPG", "#eb6834", "--"),
     "her_final": ("DDPG+HER (final)", "#2a78d6", "-"),
     "her_future_k4": ("DDPG+HER (future, k=4)", "#1baf7a", "-"),
+    "ddpg_count": ("DDPG+count-based", "#8a5cc2", "-."),  # plotted only once its runs exist
 }
 K_VALUES = [1, 2, 4, 8, 16]
 K_RAMP = ["#a9c9f0", "#6fa3e3", "#2a78d6", "#1c58a3", "#123a6e"]  # sequential blue: k is ordered
@@ -153,7 +156,7 @@ def fig_r2(runs):
 
 def summarize(runs):
     rows, thr_rows = [], []
-    for task in TASK_ORDER + FOLLOWUP_TASKS + list(SHAPED_TASKS.values()) + list(SINGLE_GOAL_TASKS.values()):
+    for task in TASK_ORDER + FOLLOWUP_TASKS + list(SHAPED_TASKS.values()) + list(SINGLE_GOAL_TASKS.values()) + list(DEMO_TASKS.values()):
         for cond, seeds in sorted(runs.get(task, {}).items()):
             df0 = next(iter(seeds.values()))[0]
             metrics = [metric_for(task, df0)] if task in FOLLOWUP_TASKS else [metric_for(task, df0), "test/success_rate"]
@@ -287,6 +290,30 @@ def fig_r6_single_goal(runs):
     fig_variant_vs_main(runs, SINGLE_GOAL_TASKS, ("multi-goal", "single goal"), "R6_single_goal.png")
 
 
+def fig_r7_demo(runs):
+    """Pick-and-place without (solid) vs with (dotted) the demonstration start state."""
+    panels = [(base, demo, title) for (base, demo), title in zip(
+        DEMO_TASKS.items(), ["Pick-and-place, multi-goal", "Pick-and-place, single goal (in the air)"])
+        if base in runs and demo in runs]
+    if not panels:
+        return
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.2 * len(panels), 3.8), squeeze=False, sharey=True)
+    for ax, (base, demo, title) in zip(axes[0], panels):
+        for cond in ("ddpg", "her_final"):
+            label, color, _ = MAIN[cond]
+            for src, ls, tag in ((base, "-", "no demo state"), (demo, ":", "demo state")):
+                if cond in runs.get(src, {}):
+                    Y, steps = stack(runs[src][cond], "test/success_rate_paper")
+                    band(ax, steps / 1e6, Y, color, ls, f"{label}, {tag}")
+        fmt_axes(ax, f"{title}  ·  success < 7 cm", "environment steps (millions)")
+    axes[0][0].set_ylabel("test success rate")
+    h, l = axes[0][0].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=4, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.savefig(FIGS / "R7_pick_place_demo.png", dpi=160)
+    plt.close(fig)
+
+
 def write_markdown(summary):
     if summary.empty:
         return
@@ -369,6 +396,7 @@ def main():
     fig_r4_slide_followup(runs)
     fig_r5_shaped(runs)
     fig_r6_single_goal(runs)
+    fig_r7_demo(runs)
     summary, thresholds = summarize(runs)
     fig_r3(thresholds)
     write_markdown(summary)

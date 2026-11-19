@@ -1,0 +1,5 @@
+# Paper Fig. 3 pick-and-place with the paper's demonstration start state (Sec. 4.1, footnote 3):
+# half of the *training* episodes start from a single recorded state with the box grasped.
+# Test episodes always start normally. Goals as in pick_place.yaml (env default: 50% on the table).
+inherit: pick_place.yaml
+demo_start_prob: 0.5

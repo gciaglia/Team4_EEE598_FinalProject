@@ -17,6 +17,7 @@ import yaml
 
 from src.agents.ddpg import DDPG
 from src.envs.factory import make_env
+from src.exploration.count_based import CountBonus
 from src.evaluation.evaluate import evaluate
 from src.replay.her_buffer import HERReplayBuffer, sample_transitions
 from src.training.rollout import rollout
@@ -45,7 +46,7 @@ class Trainer:
         self.explore_rng, self.buffer_rng, self.norm_rng = (np.random.default_rng(s) for s in ss.spawn(3))
 
         n_par = cfg["episodes_per_cycle"]
-        self.envs = [make_env(cfg) for _ in range(n_par)]
+        self.envs = [make_env(cfg, training=True) for _ in range(n_par)]
         for i, env in enumerate(self.envs):  # seed each env's RNG stream once; later resets continue it
             env.reset(seed=seed * 1000 + i)
         self.eval_envs = [make_env(cfg) for _ in range(min(16, cfg["eval"]["n_episodes"]))]
@@ -54,7 +55,13 @@ class Trainer:
 
         self.agent = DDPG(self.dims, env0.max_u, cfg)
         her = cfg["her"]
-        self.buffer = HERReplayBuffer(self.dims, self.T, cfg["buffer_size"], env0.compute_reward,
+        # Count-based exploration baseline (paper footnote 6): env reward + alpha / sqrt(N(cell)).
+        cb = cfg.get("count_based") or {}
+        self.count = CountBonus(cb.get("alpha", 1.0), cb.get("beta", 0.01)) if cb.get("enabled") else None
+        reward_fn = env0.compute_reward
+        if self.count is not None:
+            reward_fn = lambda ag2, g: env0.compute_reward(ag2, g) + self.count.bonus(ag2, g)  # noqa: E731
+        self.buffer = HERReplayBuffer(self.dims, self.T, cfg["buffer_size"], reward_fn,
                                       her["strategy"], her["k"], rng=self.buffer_rng)
         self.batch_size = cfg["batch_size"] * cfg.get("emulated_workers", 1)
         self.explore = {"random_eps": cfg["random_eps"], "noise_frac": cfg["noise_frac"]}
@@ -88,6 +95,8 @@ class Trainer:
             for _ in range(cfg["cycles_per_epoch"]):
                 episodes, st = rollout(self.envs, self.agent, self.explore_rng, explore=self.explore)
                 self.buffer.store_episodes(episodes)
+                if self.count is not None:  # visits: every post-action state with the episode's own goal
+                    self.count.update(episodes["ag"][:, 1:], episodes["g"])
                 self._update_normalizers(episodes)
                 self.env_steps += len(self.envs) * self.T
                 self.episodes += len(self.envs)
@@ -104,6 +113,8 @@ class Trainer:
                         acc[k].append(v)
                     acc["her_frac"].append(batch["her"].mean())
                     acc["batch_r"].append(batch["r"].mean())
+                    if self.count is not None:
+                        acc.setdefault("count_bonus", []).append(self.count.last_mean_bonus)
                 self.agent.update_targets()
 
             if not all(math.isfinite(v) for v in (np.mean(acc["critic_loss"]), np.mean(acc["actor_loss"]))):
@@ -127,6 +138,9 @@ class Trainer:
                 "norm/o_std_min": float(on.std.min()), "norm/g_mean_abs": float(np.abs(gn.mean).mean()),
                 "norm/g_std_mean": float(gn.std.mean()), "norm/g_std_min": float(gn.std.min()),
                 "env/presolved_discarded": sum(e.n_presolved_discarded for e in self.envs),
+                **({"count/n_cells": self.count.n_cells} if self.count is not None else {}),
+                **({"env/demo_starts": sum(e.n_demo_starts for e in self.envs)}
+                   if any(e.demo_state is not None for e in self.envs) else {}),
             }
             self.logger.log(row)
             print(f"[{self.run_dir.parent.name}/{self.run_dir.name}] epoch {epoch:3d} "
@@ -163,6 +177,8 @@ class Trainer:
                      "norm": _rng_state(self.norm_rng),
                      "envs": [_rng_state(e.unwrapped.np_random) for e in self.envs]},
             "presolved": [e.n_presolved_discarded for e in self.envs],
+            "demo_rngs": [_rng_state(e.demo_rng) for e in self.envs],
+            "count": self.count.state_dict() if self.count is not None else None,
         }
         tmp = self.ckpt_path.with_suffix(".tmp")
         torch.save(state, tmp)
@@ -180,6 +196,10 @@ class Trainer:
         for e, st, n in zip(self.envs, s["rngs"]["envs"], s["presolved"]):
             _set_rng_state(e.unwrapped.np_random, st)
             e.n_presolved_discarded = n
+        for e, st in zip(self.envs, s.get("demo_rngs") or []):
+            _set_rng_state(e.demo_rng, st)
+        if self.count is not None and s.get("count") is not None:
+            self.count.load_state_dict(s["count"])
         print(f"resumed from {self.ckpt_path} at epoch {self.start_epoch}", flush=True)
 
 

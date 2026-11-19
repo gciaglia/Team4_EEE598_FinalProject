@@ -14,6 +14,10 @@ class DDPG:
         self.gamma = cfg["gamma"]
         self.polyak = cfg["polyak"]
         self.clip_target = cfg["clip_target"]
+        # Upper clip is 0 for the sparse -1/0 reward. With the count-based bonus (<= alpha per step)
+        # returns can be positive, so the upper bound becomes alpha / (1 - gamma).
+        cb = cfg.get("count_based") or {}
+        self.clip_hi = cb.get("alpha", 1.0) / (1.0 - self.gamma) if cb.get("enabled") else 0.0
         self.action_l2 = cfg["action_l2"]
         self.action_l2_mode = cfg["action_l2_mode"]
         assert self.action_l2_mode in ("preactivation", "action")
@@ -61,7 +65,7 @@ class DDPG:
             q2 = self.critic_target(x2, a2)
             y = r + self.gamma * q2
             if self.clip_target:
-                y = torch.clamp(y, -1.0 / (1.0 - self.gamma), 0.0)
+                y = torch.clamp(y, -1.0 / (1.0 - self.gamma), self.clip_hi)
         return y, q2
 
     def update(self, batch):

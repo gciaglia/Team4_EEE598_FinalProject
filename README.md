@@ -14,7 +14,7 @@ reproduced verdicts are in [REPORT.md](REPORT.md).
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m pytest            # 37 unit tests
+.venv/bin/python -m pytest            # 43 unit tests
 .venv/bin/python scripts/smoke_test.py # ~10 s end-to-end check on FetchReach
 ```
 
@@ -41,6 +41,7 @@ Sweeps run as parallel single-thread processes, and re-running them is safe:
 JOBS=20 scripts/run_baseline.sh   # DDPG,            push/slide/pick_place x 5 seeds
 JOBS=20 scripts/run_her.sh        # HER final + future k=4
 JOBS=20 scripts/run_ablation.sh   # final vs future k in {1,2,4,8,16} (Push by default; TASKS="push slide")
+scripts/run_count_based.sh        # DDPG + count-based exploration (footnote 6; implemented, not yet run)
 ```
 
 A full 200-epoch run is about 8M environment steps and takes roughly 1.5–2 h on one core.
@@ -59,6 +60,7 @@ MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/he
 | `figures/R1b_*.png` | same with the env-native 5 cm threshold |
 | `figures/R2_strategy_ablation_<task>.png` | Fig. 6 analogue: final vs future k |
 | `figures/R3_time_to_threshold.png` | env steps and wall-clock time to reach 50 / 80 / 90 % success |
+| `figures/R0_bitflip.png`, `R4`–`R7` | bit-flipping (Fig. 1), Slide follow-up, shaped rewards (Fig. 5), single goal (Fig. 4), Pick-and-place demo state |
 | `results/summary/summary.{csv,md}` | Table R1: final mean ± std, best mean, AUC, runtime per task/condition |
 | `figures/videos/*.gif` | rollouts of trained policies |
 
@@ -71,6 +73,7 @@ src/agents/   networks.py (3x64 actor/critic), ddpg.py (update, target clipping,
 src/replay/   her_buffer.py (episodic FIFO buffer, sampling-time relabelling), strategies.py (final/future/episode/random)
 src/training/ train.py (Algorithm 1 loop, checkpoints, logging), rollout.py (lock-step batched rollouts)
 src/evaluation/ evaluate.py (deterministic target-policy evaluation on method-independent goals)
+src/exploration/ count_based.py (α/√N visit-count bonus over box − goal cells)
 src/utils/    config, normalizer, logger, seeding
 scripts/      smoke test, sweep launchers, plotting, video recording
 tests/        unit tests for HER and DDPG mechanics

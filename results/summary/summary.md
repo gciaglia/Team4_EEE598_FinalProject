@@ -61,3 +61,11 @@ paper_threshold = 7 cm (Push, Pick-and-place) / 20 cm (Slide); env_native = 5 cm
 | pick_place_single_goal | ddpg | env_native | 0 1 2 3 4 | 200 | 0.00 ± 0.00 | 0.00 | 0.00 ± 0.00 | 6.22 | 5 |
 | pick_place_single_goal | her_final | paper_threshold | 0 1 2 3 4 | 200 | 0.00 ± 0.00 | 0.00 | 0.00 ± 0.00 | 6.28 | 5 |
 | pick_place_single_goal | her_final | env_native | 0 1 2 3 4 | 200 | 0.00 ± 0.00 | 0.00 | 0.00 ± 0.00 | 6.28 | 5 |
+| pick_place_demo | ddpg | paper_threshold | 0 1 2 3 4 | 200 | 0.48 ± 0.41 | 0.49 | 0.20 ± 0.25 | 4.39 | 5 |
+| pick_place_demo | ddpg | env_native | 0 1 2 3 4 | 200 | 0.47 ± 0.41 | 0.48 | 0.19 ± 0.24 | 4.39 | 5 |
+| pick_place_demo | her_final | paper_threshold | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.86 ± 0.02 | 4.44 | 5 |
+| pick_place_demo | her_final | env_native | 0 1 2 3 4 | 200 | 0.99 ± 0.01 | 1.00 | 0.85 ± 0.02 | 4.44 | 5 |
+| pick_place_single_goal_demo | ddpg | paper_threshold | 0 1 2 3 4 | 200 | 0.40 ± 0.49 | 0.40 | 0.32 ± 0.40 | 4.44 | 5 |
+| pick_place_single_goal_demo | ddpg | env_native | 0 1 2 3 4 | 200 | 0.40 ± 0.48 | 0.40 | 0.30 ± 0.37 | 4.44 | 5 |
+| pick_place_single_goal_demo | her_final | paper_threshold | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.83 ± 0.06 | 4.40 | 5 |
+| pick_place_single_goal_demo | her_final | env_native | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.82 ± 0.06 | 4.40 | 5 |

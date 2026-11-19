@@ -11,6 +11,7 @@ warnings.filterwarnings("ignore", message=".*AdroitHand.*")
 logging.getLogger("gymnasium_robotics").setLevel(logging.ERROR)
 
 import gymnasium as gym  # noqa: E402
+import mujoco  # noqa: E402
 import gymnasium_robotics  # noqa: E402
 import numpy as np  # noqa: E402
 
@@ -26,7 +27,7 @@ def goal_distance(a, b):
 class GoalEnv:
     def __init__(self, env_id, discard_presolved_goals=True, paper_success_threshold=None,
                  render_mode=None, n_substeps=None, distance_threshold=None, reward="sparse",
-                 fixed_goal_offset=None):
+                 fixed_goal_offset=None, demo_start_prob=0.0):
         self.env = gym.make(env_id, render_mode=render_mode)
         self.unwrapped = self.env.unwrapped
         # Optional overrides for the paper-environment follow-up (the Fetch constructors hard-code
@@ -61,11 +62,48 @@ class GoalEnv:
             u = self.unwrapped
             centre = np.r_[u.initial_gripper_xpos[:2] + np.broadcast_to(u.target_offset, (3,))[:2], u.height_offset]
             self.fixed_goal = (centre + np.asarray(fixed_goal_offset, dtype=np.float64)).astype(np.float64)
+        # Demonstration start state (paper Sec. 4.1, pick-and-place): "we recorded a single state in
+        # which the box is grasped and start half of the training episodes from this state". Only
+        # training envs get demo_start_prob > 0; test episodes always start from the normal reset.
+        self.demo_start_prob = float(demo_start_prob)
+        self.demo_state = self._record_grasp_state() if self.demo_start_prob > 0 else None
+        self.demo_rng = np.random.default_rng(0)
+        self.n_demo_starts = 0
         obs, _ = self.reset(seed=0)
         self.n_presolved_discarded = 0
+        self.n_demo_starts = 0
         self.dims = {"o": obs["observation"].shape[0], "g": obs["desired_goal"].shape[0],
                      "u": self.action_space.shape[0]}
         self.n_presolved_discarded = 0
+
+    def _record_grasp_state(self):
+        """Open the fingers, put the box between them at the initial gripper position, close the
+        fingers and let it settle; return the full MuJoCo state (the single recorded demo state)."""
+        u = self.unwrapped
+        assert not u.block_gripper and u.has_object, "demo start state needs an open gripper and an object"
+        m, d, ut = u.model, u.data, u._utils
+        self.env.reset(seed=0)
+        for _ in range(3):
+            self.env.step(np.array([0.0, 0.0, 0.0, 1.0], np.float32))       # open
+        q = ut.get_joint_qpos(m, d, "object0:joint").copy()
+        q[:3], q[3:] = ut.get_site_xpos(m, d, "robot0:grip"), [1.0, 0.0, 0.0, 0.0]
+        ut.set_joint_qpos(m, d, "object0:joint", q)
+        ut.set_joint_qvel(m, d, "object0:joint", np.zeros(6))
+        mujoco.mj_forward(m, d)
+        for _ in range(8):
+            self.env.step(np.array([0.0, 0.0, 0.0, -1.0], np.float32))      # close and settle
+        ut.set_joint_qvel(m, d, "object0:joint", np.zeros(6))
+        return {k: getattr(d, k).copy() for k in ("qpos", "qvel", "act", "ctrl", "mocap_pos", "mocap_quat")}
+
+    def _apply_demo_state(self, obs):
+        if self.demo_state is None or self.demo_rng.random() >= self.demo_start_prob:
+            return obs
+        d = self.unwrapped.data
+        for k, v in self.demo_state.items():
+            getattr(d, k)[:] = v
+        mujoco.mj_forward(self.unwrapped.model, d)
+        self.n_demo_starts += 1
+        return self.unwrapped._get_obs()
 
     def _apply_fixed_goal(self, obs):
         if self.fixed_goal is None:
@@ -74,15 +112,17 @@ class GoalEnv:
         return self.unwrapped._get_obs()
 
     def reset(self, seed=None):
+        if seed is not None:
+            self.demo_rng = np.random.default_rng([seed, 1])
         obs, info = self.env.reset(seed=seed)
-        obs = self._apply_fixed_goal(obs)
+        obs = self._apply_demo_state(self._apply_fixed_goal(obs))
         if self.discard_presolved_goals:
             for _ in range(MAX_PRESOLVED_RESAMPLES):
                 if goal_distance(obs["achieved_goal"], obs["desired_goal"]) > self._presolve_thr:
                     break
                 self.n_presolved_discarded += 1
                 obs, info = self.env.reset()  # continue the seeded RNG stream
-                obs = self._apply_fixed_goal(obs)
+                obs = self._apply_demo_state(self._apply_fixed_goal(obs))
         return obs, info
 
     def step(self, action):
@@ -108,8 +148,9 @@ class GoalEnv:
         self.env.close()
 
 
-def make_env(cfg, render_mode=None):
+def make_env(cfg, render_mode=None, training=False):
     return GoalEnv(cfg["env_id"], cfg.get("discard_presolved_goals", True),
                    cfg.get("paper_success_threshold"), render_mode=render_mode,
                    n_substeps=cfg.get("n_substeps"), distance_threshold=cfg.get("distance_threshold"),
-                   reward=cfg.get("reward", "sparse"), fixed_goal_offset=cfg.get("fixed_goal_offset"))
+                   reward=cfg.get("reward", "sparse"), fixed_goal_offset=cfg.get("fixed_goal_offset"),
+                   demo_start_prob=cfg.get("demo_start_prob", 0.0) if training else 0.0)

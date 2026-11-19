@@ -18,6 +18,9 @@ REPO = Path(__file__).resolve().parents[1]
 CONDITIONS = {
     "ddpg": ["her.strategy=none"],
     "her_final": ["her.strategy=final"],
+    # Count-based exploration baseline (paper footnote 6; best setting alpha = 1, beta = 1 cm)
+    "ddpg_count": ["her.strategy=none", "count_based.enabled=true", "count_based.alpha=1.0",
+                   "count_based.beta=0.01"],
     **{f"her_future_k{k}": ["her.strategy=future", f"her.k={k}"] for k in (1, 2, 4, 8, 16)},
     **{f"her_episode_k{k}": ["her.strategy=episode", f"her.k={k}"] for k in (1, 2, 4, 8, 16)},
     **{f"her_random_k{k}": ["her.strategy=random", f"her.k={k}"] for k in (1, 2, 4, 8, 16)},
