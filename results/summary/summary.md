@@ -7,6 +7,8 @@ paper_threshold = 7 cm (Push, Pick-and-place) / 20 cm (Slide); env_native = 5 cm
 |---|---|---|---|---|---|---|---|---|---|
 | push | ddpg | paper_threshold | 0 1 2 3 4 | 200 | 0.14 ± 0.27 | 0.14 | 0.02 ± 0.04 | 4.90 | 5 |
 | push | ddpg | env_native | 0 1 2 3 4 | 200 | 0.12 ± 0.25 | 0.12 | 0.02 ± 0.03 | 4.90 | 5 |
+| push | ddpg_count | paper_threshold | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.80 ± 0.03 | 3.68 | 5 |
+| push | ddpg_count | env_native | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.79 ± 0.03 | 3.68 | 5 |
 | push | her_final | paper_threshold | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.81 ± 0.04 | 4.78 | 5 |
 | push | her_final | env_native | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.80 ± 0.04 | 4.78 | 5 |
 | push | her_future_k1 | paper_threshold | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.73 ± 0.10 | 5.27 | 5 |
@@ -21,12 +23,16 @@ paper_threshold = 7 cm (Push, Pick-and-place) / 20 cm (Slide); env_native = 5 cm
 | push | her_future_k8 | env_native | 0 1 2 3 4 | 200 | 1.00 ± 0.01 | 1.00 | 0.89 ± 0.01 | 5.42 | 5 |
 | slide | ddpg | paper_threshold | 0 1 2 3 4 | 200 | 0.57 ± 0.13 | 0.57 | 0.20 ± 0.07 | 5.57 | 5 |
 | slide | ddpg | env_native | 0 1 2 3 4 | 200 | 0.22 ± 0.07 | 0.22 | 0.04 ± 0.02 | 5.57 | 5 |
+| slide | ddpg_count | paper_threshold | 0 1 2 3 4 | 200 | 0.74 ± 0.11 | 0.80 | 0.50 ± 0.07 | 3.74 | 5 |
+| slide | ddpg_count | env_native | 0 1 2 3 4 | 200 | 0.56 ± 0.06 | 0.64 | 0.34 ± 0.03 | 3.74 | 5 |
 | slide | her_final | paper_threshold | 0 1 2 3 4 | 200 | 0.97 ± 0.02 | 0.99 | 0.80 ± 0.03 | 5.01 | 5 |
 | slide | her_final | env_native | 0 1 2 3 4 | 200 | 0.58 ± 0.06 | 0.68 | 0.46 ± 0.01 | 5.01 | 5 |
 | slide | her_future_k4 | paper_threshold | 0 1 2 3 4 | 200 | 0.86 ± 0.09 | 0.96 | 0.79 ± 0.03 | 5.36 | 5 |
 | slide | her_future_k4 | env_native | 0 1 2 3 4 | 200 | 0.49 ± 0.10 | 0.59 | 0.41 ± 0.06 | 5.36 | 5 |
 | pick_place | ddpg | paper_threshold | 0 1 2 3 4 | 200 | 0.10 ± 0.20 | 0.12 | 0.03 ± 0.06 | 4.70 | 5 |
 | pick_place | ddpg | env_native | 0 1 2 3 4 | 200 | 0.09 ± 0.19 | 0.11 | 0.03 ± 0.05 | 4.70 | 5 |
+| pick_place | ddpg_count | paper_threshold | 0 1 2 3 4 | 200 | 0.00 ± 0.00 | 0.01 | 0.00 ± 0.00 | 3.65 | 5 |
+| pick_place | ddpg_count | env_native | 0 1 2 3 4 | 200 | 0.00 ± 0.00 | 0.01 | 0.00 ± 0.00 | 3.65 | 5 |
 | pick_place | her_final | paper_threshold | 0 1 2 3 4 | 200 | 0.85 ± 0.12 | 0.90 | 0.46 ± 0.15 | 4.80 | 5 |
 | pick_place | her_final | env_native | 0 1 2 3 4 | 200 | 0.82 ± 0.13 | 0.88 | 0.44 ± 0.15 | 4.80 | 5 |
 | pick_place | her_future_k4 | paper_threshold | 0 1 2 3 4 | 200 | 1.00 ± 0.00 | 1.00 | 0.79 ± 0.02 | 5.13 | 5 |

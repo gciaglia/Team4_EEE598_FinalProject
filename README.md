@@ -41,7 +41,7 @@ Sweeps run as parallel single-thread processes, and re-running them is safe:
 JOBS=20 scripts/run_baseline.sh   # DDPG,            push/slide/pick_place x 5 seeds
 JOBS=20 scripts/run_her.sh        # HER final + future k=4
 JOBS=20 scripts/run_ablation.sh   # final vs future k in {1,2,4,8,16} (Push by default; TASKS="push slide")
-scripts/run_count_based.sh        # DDPG + count-based exploration (footnote 6; implemented, not yet run)
+scripts/run_count_based.sh        # DDPG + count-based exploration (footnote 6)
 ```
 
 A full 200-epoch run is about 8M environment steps and takes roughly 1.5–2 h on one core.
