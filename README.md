@@ -5,7 +5,7 @@ on Gymnasium-Robotics Fetch tasks. It keeps the paper's algorithm, sparse reward
 network sizes, schedule and hyperparameters. Every difference from the 2017 setup is listed in
 [REPRODUCTION_LOG.md](REPRODUCTION_LOG.md).
 
-**Status:** complete. 45 main runs and 20 ablation runs, all 5 seeds. Results and the reproduced / not
+**Status:** complete. 45 main runs and 70 Push ablation runs, all 5 seeds, plus the follow-up experiments in REPORT.md. Results and the reproduced / not
 reproduced verdicts are in [REPORT.md](REPORT.md).
 
 ## Setup
@@ -41,6 +41,7 @@ Sweeps run as parallel single-thread processes, and re-running them is safe:
 JOBS=20 scripts/run_baseline.sh   # DDPG,            push/slide/pick_place x 5 seeds
 JOBS=20 scripts/run_her.sh        # HER final + future k=4
 JOBS=20 scripts/run_ablation.sh   # final vs future k in {1,2,4,8,16} (Push by default; TASKS="push slide")
+scripts/run_ablation_episode_random.sh  # episode and random, k in {1,2,4,8,16} (Push)
 scripts/run_count_based.sh        # DDPG + count-based exploration (footnote 6)
 ```
 
@@ -58,7 +59,7 @@ MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/he
 |---|---|
 | `figures/R1_ddpg_vs_her.png` | Fig. 3 analogue: DDPG vs HER(final) vs HER(future, k=4), paper success thresholds |
 | `figures/R1b_*.png` | same with the env-native 5 cm threshold |
-| `figures/R2_strategy_ablation_<task>.png` | Fig. 6 analogue: final vs future k |
+| `figures/R2_strategy_ablation_<task>.png` | Fig. 6 analogue: final, future, episode and random vs k |
 | `figures/R3_time_to_threshold.png` | env steps and wall-clock time to reach 50 / 80 / 90 % success |
 | `figures/R0_bitflip.png`, `R4`–`R7` | bit-flipping (Fig. 1), Slide follow-up, shaped rewards (Fig. 5), single goal (Fig. 4), Pick-and-place demo state |
 | `results/summary/summary.{csv,md}` | Table R1: final mean ± std, best mean, AUC, runtime per task/condition |

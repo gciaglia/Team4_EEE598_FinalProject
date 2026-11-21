@@ -109,47 +109,59 @@ def fig_r1(runs, metric_kind="paper"):
     plt.close(fig)
 
 
+STRAT_STYLE = {"future": ("#2a78d6", "o"), "episode": ("#1baf7a", "s"), "random": ("#8a5cc2", "^")}
+STRAT_JITTER = {"future": 0.93, "episode": 1.0, "random": 1.07}  # multiplicative x offset so lines don't hide
+
+
 def fig_r2(runs):
+    """Fig. 6 analogue: learning curves, then highest / average success vs k for each strategy."""
     for task in TASK_ORDER:
         conds = runs.get(task, {})
         ks = [k for k in K_VALUES if f"her_future_k{k}" in conds]
         if len(ks) < 2:
             continue
-        fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.8))
-        rows = []
+        strategies = [st for st in STRAT_STYLE if any(f"her_{st}_k{k}" in conds for k in K_VALUES)]
+        fig, axes = plt.subplots(1, 3, figsize=(15, 3.9))
+        a1 = axes[0]
         series = [("her_final", "final", "#eb6834", "-")] + \
-                 [(f"her_future_k{k}", f"future k={k}", K_RAMP[K_VALUES.index(k)], "-") for k in ks]
+                 [(f"her_future_k{k}", f"future k={k}", K_RAMP[K_VALUES.index(k)], "-") for k in ks] + \
+                 [(f"her_{st}_k4", f"{st} k=4", STRAT_STYLE[st][0], "--") for st in strategies if st != "future"]
         if "ddpg" in conds:
             series.insert(0, ("ddpg", "no HER", MUTED, "--"))
+        per_seed = {}
         for cond, label, color, ls in series:
-            if cond not in conds:
-                continue
-            Y, steps = stack(conds[cond], metric_for(task, next(iter(conds[cond].values()))[0]))
-            band(a1, steps / 1e6, Y, color, ls, label)
-            rows.append((cond, label, color, Y.max(1), Y.mean(1)))
+            if cond in conds:
+                Y, steps = stack(conds[cond], metric_for(task, next(iter(conds[cond].values()))[0]))
+                band(a1, steps / 1e6, Y, color, ls, label)
+        for cond in conds:
+            if cond.startswith("her_"):
+                Y, _ = stack(conds[cond], metric_for(task, next(iter(conds[cond].values()))[0]))
+                per_seed[cond] = (Y.max(1), Y.mean(1))
         fmt_axes(a1, f"{TASK_TITLES[task]}: HER goal strategies", "environment steps (millions)")
         a1.set_ylabel("test success rate")
-        a1.legend(fontsize=8)
-        # Fig. 6 analogue: highest and average success per seed, mean ± std
-        fut = [r for r in rows if r[0].startswith("her_future")]
-        xk = [int(r[0].split("_k")[1]) for r in fut]
-        for stat_i, (name, mk) in enumerate([("highest", "o"), ("average", "s")]):
-            vals = np.array([r[3 + stat_i] for r in fut], dtype=object)
-            m = [v.mean() for v in vals]
-            s = [v.std() for v in vals]
-            a2.errorbar(xk, m, yerr=s, color=K_RAMP[2] if stat_i == 0 else K_RAMP[4], marker=mk,
-                        ms=8, lw=2, capsize=3, ls="-" if stat_i == 0 else ":", label=f"future, {name}")
-            fin = [r for r in rows if r[0] == "her_final"]
-            if fin:
-                v = fin[0][3 + stat_i]
-                a2.axhline(v.mean(), color="#eb6834", ls="-" if stat_i == 0 else ":", lw=1.5,
-                           label=f"final, {name}")
-        a2.set_xscale("log", base=2)
-        a2.set_xticks(xk, [str(k) for k in xk])
-        fmt_axes(a2, "Highest / average test success over training (Fig. 6 style)",
-                 "k (relabelled goals per original goal)")
-        a2.legend(fontsize=8)
-        fig.tight_layout()
+        a1.legend(fontsize=7, ncol=2)
+        for stat_i, (ax, name) in enumerate(zip(axes[1:], ["highest", "average"])):
+            for st in strategies:
+                color, mk = STRAT_STYLE[st]
+                xk = [k for k in K_VALUES if f"her_{st}_k{k}" in per_seed]
+                v = [per_seed[f"her_{st}_k{k}"][stat_i] for k in xk]
+                m = np.array([x.mean() for x in v]); sd = np.array([x.std() for x in v])
+                yerr = [m - np.clip(m - sd, 0, 1), np.clip(m + sd, 0, 1) - m]  # band clipped to [0, 1]
+                ax.errorbar([k * STRAT_JITTER[st] for k in xk], m, yerr=yerr, color=color, marker=mk,
+                            ms=7, lw=2, capsize=3, label=st)
+            if "her_final" in per_seed:
+                ax.axhline(per_seed["her_final"][stat_i].mean(), color="#eb6834", lw=1.5, ls="--", label="final")
+            if "ddpg" in conds:
+                Y, _ = stack(conds["ddpg"], metric_for(task, next(iter(conds["ddpg"].values()))[0]))
+                ax.axhline((Y.max(1) if stat_i == 0 else Y.mean(1)).mean(), color=MUTED, lw=1.5, ls=":",
+                           label="no HER")
+            ax.set_xscale("log", base=2)
+            ax.set_xticks(K_VALUES, [str(k) for k in K_VALUES])
+            fmt_axes(ax, f"{name.capitalize()} test success over training", "k (relabelled goals per original goal)")
+            ax.set_ylim(-0.03, 1.05)
+        h, l = axes[1].get_legend_handles_labels()
+        fig.legend(h, l, loc="lower center", bbox_to_anchor=(0.67, 0), ncol=len(l), fontsize=8, frameon=False)
+        fig.tight_layout(rect=(0, 0.07, 1, 1))
         fig.savefig(FIGS / f"R2_strategy_ablation_{task}.png", dpi=160)
         plt.close(fig)
 

@@ -20,7 +20,7 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 | Vanilla DDPG makes no progress on any task | **Partially reproduced** | Holds on Push for 4/5 seeds and on in-air Pick-and-place goals (1.5% success). It does not hold for Slide under the lenient 20 cm metric, nor for 1/5 Push seeds that learned late. Explained in §4.2. |
 | `future` (k=4) is at least as good as `final` and learns faster (Fig. 3, 6) | **Reproduced** for Push and Pick-and-place | `future` reaches 90% in 1.4M (Push) and 2.4M (Pick-and-place) steps vs 2.0M and 6.6M for `final`. On Pick-and-place, `future` reaches 100% on 5/5 seeds; `final` gets 85 ± 12%. |
 | `future` is the only strategy that solves Slide (`final` ≈ 40%) | **Not reproduced** | Our `final` solves Slide: 97 ± 2% final, every seed peaks at 100% (20 cm). `future` is faster to 90% (1.8M vs 2.2M steps) but ends lower (86 ± 9%). A follow-up with the paper's 10 substeps and 20 cm training reward gives the same picture: `final` 90 ± 3%, `future` 86 ± 6% (§4.4). |
-| Strategy ablation on Push (Fig. 6): every `future` k solves Push; k = 4–8 is best; k = 1 is below `final`; k > 8 degrades | **Mostly reproduced** | All k reach 100% highest success. Average success rises with k: 0.74 (k=1, below `final` 0.81) → 0.87 (k=4) → 0.90 (k=8). There is no degradation at k=16 (0.90). |
+| Strategy ablation on Push (Fig. 6): `future` beats `episode` and `random`; every `future` k solves Push; k = 4–8 is best; k = 1 is below `final`; k > 8 degrades | **Mostly reproduced** | All `future` k reach 100% highest success. Average success rises with k: 0.74 (k=1, below `final` 0.81) → 0.87 (k=4) → 0.90 (k=8). There is no degradation at k=16 (0.90). Strategy ranking `future` > `episode` > `random`: `episode` solves Push at every k (average 0.69–0.83), `random` learns on only 1–3/5 seeds (average ≤ 0.14). See §5. |
 
 Overall, the paper's central result reproduces cleanly on a modern simulator stack: hindsight relabelling turns
 unsolvable sparse-reward manipulation tasks into ones solved within 1–3M environment steps, works better with
@@ -250,13 +250,14 @@ HER-relabelled transitions, so the effect comes from the bonus alone.
      α = 1 per step, outweighs the sparse reward's difference of 1 per step between success and failure.
    - Exploration works, but it is pulled toward novelty, not toward goals. That is the paper's argument for
      HER: relabelling turns every one of those novel states into a training goal instead of a distraction.
- ablation on Push (Figure R2 ≈ paper Fig. 6)
+## 5. HER strategy ablation on Push (Figure R2 ≈ paper Fig. 6)
 
 ![R2](figures/R2_strategy_ablation_push.png)
 
-*Left: learning curves (mean ± 1 std, 5 seeds each). Right: highest and average test success over the 200
-epochs, as in the paper's Fig. 6. In the right panel the `final` "highest" line lies under the `future` line
-at 100%.*
+*Left: learning curves (mean ± 1 std, 5 seeds each; `episode` and `random` shown at k = 4). Middle and right:
+highest and average test success over the 200 epochs against k, one line per strategy, as in the paper's
+Fig. 6. Points are offset slightly along k so that overlapping lines stay visible; error bars are ± 1 std
+clipped to [0, 1].*
 
 | Strategy | Highest (mean over seeds) | Average over training (± std) | Steps to 90% (median) | Paper Fig. 6, average (≈) |
 |---|---|---|---|---|
@@ -267,16 +268,40 @@ at 100%.*
 | future k=4 | 1.00 | 0.87 ± 0.02 | 1.40M | ~0.76 |
 | future k=8 | 1.00 | 0.90 ± 0.01 | 0.92M | ~0.69 |
 | future k=16 | 1.00 | 0.90 ± 0.01 | 1.00M | ~0.71 |
+| episode k=1 | 1.00 | 0.69 ± 0.08 | 2.1–4.0M | — |
+| episode k=2 | 1.00 | 0.73 ± 0.04 | 2.2–3.1M | — |
+| episode k=4 | 1.00 | 0.78 ± 0.06 | 1.6–3.1M | — |
+| episode k=8 | 1.00 | 0.81 ± 0.03 | 1.6–2.2M | — |
+| episode k=16 | 1.00 | 0.83 ± 0.01 | 1.4–2.0M | — |
+| random k=1 | 0.41 ± 0.48 | 0.07 ± 0.10 | 6.8–7.3M (2/5 seeds) | — |
+| random k=2 | 0.52 ± 0.44 | 0.10 ± 0.11 | 6.7–6.8M (2/5) | — |
+| random k=4 | 0.67 ± 0.40 | 0.10 ± 0.08 | 7.2–7.6M (3/5) | — |
+| random k=8 | 0.72 ± 0.32 | 0.14 ± 0.13 | 6.2–8.0M (3/5) | — |
+| random k=16 | 0.40 ± 0.45 | 0.08 ± 0.13 | 6.2M (1/5) | — |
+
+For `episode` and `random`, steps to 90% are given as the range over the seeds that reach it. Their paper
+values are not read off the figure here.
 
 How this compares with the paper's Push panel:
 
-- **Highest success: reproduced.** Every HER variant solves Push (highest = 1.00); no HER does not.
+- **Highest success: reproduced.** Every `final`, `future` and `episode` variant solves Push (highest = 1.00); no HER does not.
 - **`future` vs `final`, and the effect of k: reproduced.** With k ≥ 2, `future` is more sample-efficient
   than `final`; with k = 1 it is less efficient. The paper shows the same: `future` k=1 sits below `final`.
 - **Best k: partially reproduced.** k = 4–8 is among the best settings, as in the paper. However, we do not
   see the paper's decline beyond k = 8: k = 16 matches k = 8 (0.904 vs 0.901). With relabelling probability
   16/17 ≈ 0.94, only ~6% of replayed transitions keep their original goal. On Push that does not hurt. The
   paper's degradation for large k was most visible on Slide, which we did not ablate.
+- **`episode`: solves Push, but below `future` at every k.** It reaches 100% on every seed. Its average
+  success rises with k (0.69 → 0.83) and is 0.04–0.10 below `future` at the same k. It matches `final` only
+  from k = 8 upward. Goals from anywhere in the same episode include states *before* t, which the agent can
+  no longer reach from s_t, so some relabelled rewards teach nothing useful.
+- **`random`: by far the weakest HER strategy, and it barely helps.** Only 1–3 of 5 seeds learn Push, and
+  only after 6M+ steps. Average success is 0.07–0.14, close to no HER (0.02), with no consistent trend in k.
+  The reason shows up in the replay statistics: in the first 10 epochs, the mean replayed reward is −0.93
+  for `random`, against −0.21 for `future` and `episode` and −1.00 without HER. A goal drawn from another
+  episode is usually where *that* episode's box ended, which is almost never where this episode's box is.
+  So relabelling seldom produces a success to learn from. This is consistent with the paper's conclusion
+  that `future` is the strategy to use.
 - **Absolute level.** All our average-success values are ~0.1–0.2 higher than the paper's, because our
   agents learn faster overall (§4.1). The ranking matters more than the level.
 
@@ -518,7 +543,6 @@ Goal-height split for multi-goal Pick-and-place (`scripts/analyze_goal_height.py
   paper's 10 substeps and 20 cm reward.
 - **Not attempted:**
   - the other shaped-reward variants of Sec. 4.4 (λ = 1, p = 1, footnote 8); only Fig. 5's −|g − s′|² was run
-  - the `episode` and `random` strategies in the ablation (they are implemented and unit-tested)
   - the k-ablation on Slide and Pick-and-place (Push only)
   - physical-robot deployment
 - **Count-based baseline:** only the paper's best setting (α = 1, β = 1 cm) was run, not its parameter
@@ -532,6 +556,7 @@ Goal-height split for multi-goal Pick-and-place (`scripts/analyze_goal_height.py
 ```bash
 .venv/bin/python -m pytest                   # unit tests
 scripts/run_all.sh                           # 45 main runs + Push k-ablation (resumable)
+scripts/run_ablation_episode_random.sh       # Push ablation: episode and random, k = 1..16 (50 runs)
 .venv/bin/python scripts/run_bitflip.py -j 22 # bit-flipping: 10 sizes x 2 methods x 5 seeds
 .venv/bin/python scripts/run_sweep.py --tasks slide_paper_env --conditions ddpg her_final her_future_k4 -j 15  # Slide follow-up
 .venv/bin/python scripts/run_sweep.py --tasks push_shaped slide_shaped pick_place_shaped --conditions ddpg her_final -j 30  # Fig. 5
