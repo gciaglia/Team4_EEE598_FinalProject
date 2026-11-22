@@ -185,6 +185,11 @@ push_single_goal,ddpg,1,2920000.0,2.524,3400000.0,2.955,3400000.0,2.955
 push_single_goal,ddpg,2,1760000.0,1.489,2080000.0,1.767,2240000.0,1.91
 push_single_goal,ddpg,3,2880000.0,2.464,3160000.0,2.71,3240000.0,2.785
 push_single_goal,ddpg,4,1720000.0,1.453,1920000.0,1.624,1960000.0,1.661
+push_single_goal,ddpg_count,0,1120000.0,0.599,1160000.0,0.619,1280000.0,0.675
+push_single_goal,ddpg_count,1,760000.0,0.501,920000.0,0.601,960000.0,0.622
+push_single_goal,ddpg_count,2,640000.0,0.457,800000.0,0.561,880000.0,0.602
+push_single_goal,ddpg_count,3,920000.0,0.634,920000.0,0.634,1040000.0,0.703
+push_single_goal,ddpg_count,4,1320000.0,0.682,1480000.0,0.762,1520000.0,0.783
 push_single_goal,her_final,0,1200000.0,1.027,1560000.0,1.341,1560000.0,1.341
 push_single_goal,her_final,1,1440000.0,1.202,1480000.0,1.232,1600000.0,1.338
 push_single_goal,her_final,2,840000.0,0.726,880000.0,0.764,1240000.0,1.075
@@ -195,6 +200,11 @@ slide_single_goal,ddpg,1,4400000.0,3.806,,,,
 slide_single_goal,ddpg,2,3440000.0,2.888,5680000.0,4.849,,
 slide_single_goal,ddpg,3,2760000.0,2.413,3440000.0,3.018,3440000.0,3.018
 slide_single_goal,ddpg,4,2120000.0,1.759,3600000.0,3.013,3600000.0,3.013
+slide_single_goal,ddpg_count,0,1600000.0,1.035,1760000.0,1.153,1800000.0,1.179
+slide_single_goal,ddpg_count,1,1480000.0,0.723,1760000.0,0.874,2040000.0,1.023
+slide_single_goal,ddpg_count,2,1280000.0,0.773,1960000.0,1.052,2000000.0,1.066
+slide_single_goal,ddpg_count,3,2200000.0,1.636,2280000.0,1.695,2280000.0,1.695
+slide_single_goal,ddpg_count,4,2040000.0,1.262,2600000.0,1.537,2640000.0,1.555
 slide_single_goal,her_final,0,2040000.0,1.792,2760000.0,2.437,3560000.0,3.178
 slide_single_goal,her_final,1,1360000.0,1.194,2040000.0,1.759,2560000.0,2.252
 slide_single_goal,her_final,2,1440000.0,1.273,2400000.0,2.149,2400000.0,2.149
@@ -205,6 +215,11 @@ pick_place_single_goal,ddpg,1,,,,,,
 pick_place_single_goal,ddpg,2,,,,,,
 pick_place_single_goal,ddpg,3,,,,,,
 pick_place_single_goal,ddpg,4,,,,,,
+pick_place_single_goal,ddpg_count,0,,,,,,
+pick_place_single_goal,ddpg_count,1,,,,,,
+pick_place_single_goal,ddpg_count,2,,,,,,
+pick_place_single_goal,ddpg_count,3,,,,,,
+pick_place_single_goal,ddpg_count,4,,,,,,
 pick_place_single_goal,her_final,0,,,,,,
 pick_place_single_goal,her_final,1,,,,,,
 pick_place_single_goal,her_final,2,,,,,,
@@ -225,6 +240,11 @@ pick_place_single_goal_demo,ddpg,1,,,,,,
 pick_place_single_goal_demo,ddpg,2,1800000.0,1.129,1920000.0,1.202,1920000.0,1.202
 pick_place_single_goal_demo,ddpg,3,,,,,,
 pick_place_single_goal_demo,ddpg,4,,,,,,
+pick_place_single_goal_demo,ddpg_count,0,360000.0,0.247,,,,
+pick_place_single_goal_demo,ddpg_count,1,320000.0,0.218,600000.0,0.42,,
+pick_place_single_goal_demo,ddpg_count,2,320000.0,0.177,400000.0,0.211,400000.0,0.211
+pick_place_single_goal_demo,ddpg_count,3,320000.0,0.202,,,,
+pick_place_single_goal_demo,ddpg_count,4,480000.0,0.266,600000.0,0.321,920000.0,0.506
 pick_place_single_goal_demo,her_final,0,1200000.0,0.818,1240000.0,0.842,1440000.0,0.952
 pick_place_single_goal_demo,her_final,1,920000.0,0.575,960000.0,0.601,960000.0,0.601
 pick_place_single_goal_demo,her_final,2,1720000.0,1.058,1880000.0,1.145,1960000.0,1.2

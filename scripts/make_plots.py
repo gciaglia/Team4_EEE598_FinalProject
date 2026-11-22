@@ -270,14 +270,23 @@ def fig_r4_slide_followup(runs):
     plt.close(fig)
 
 
-def fig_variant_vs_main(runs, variant, tags, filename):
+def merged_legend(axes):
+    """Legend entries from several panels, each label once (panels may show different series)."""
+    seen = {}
+    for ax in axes:
+        for h, l in zip(*ax.get_legend_handles_labels()):
+            seen.setdefault(l.split(" (n=")[0], (h, l))
+    return [v[0] for v in seen.values()], [v[1] for v in seen.values()]
+
+
+def fig_variant_vs_main(runs, variant, tags, filename, conds=("ddpg", "her_final")):
     """DDPG and DDPG+HER(final) on the main multi-goal sparse runs (solid) vs a variant (dotted)."""
     tasks = [t for t in ["push", "slide", "pick_place"] if t in runs and variant[t] in runs]
     if not tasks:
         return
     fig, axes = plt.subplots(1, len(tasks), figsize=(4.4 * len(tasks), 3.7), squeeze=False)
     for ax, task in zip(axes[0], tasks):
-        for cond in ("ddpg", "her_final"):
+        for cond in conds:
             label, color, _ = MAIN[cond]
             for src, ls, tag in ((task, "-", tags[0]), (variant[task], ":", tags[1])):
                 if cond in runs.get(src, {}):
@@ -286,8 +295,13 @@ def fig_variant_vs_main(runs, variant, tags, filename):
         thr = {"push": "7 cm", "slide": "20 cm", "pick_place": "7 cm"}[task]
         fmt_axes(ax, f"{TASK_TITLES[task]}  ·  success < {thr}", "environment steps (millions)")
     axes[0][0].set_ylabel("test success rate")
-    axes[0][-1].legend(loc="upper left", fontsize=8)
-    fig.tight_layout()
+    if len(conds) <= 2:
+        axes[0][-1].legend(loc="upper left", fontsize=8)
+        fig.tight_layout()
+    else:  # many series: one shared legend below the panels
+        h, l = merged_legend(axes[0])
+        fig.legend(h, l, loc="lower center", ncol=(len(l) + 1) // 2, fontsize=8, frameon=False)
+        fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.savefig(FIGS / filename, dpi=160)
     plt.close(fig)
 
@@ -299,7 +313,8 @@ def fig_r5_shaped(runs):
 
 def fig_r6_single_goal(runs):
     """Paper Fig. 4: multi-goal (Fig. 3 runs) vs one fixed goal."""
-    fig_variant_vs_main(runs, SINGLE_GOAL_TASKS, ("multi-goal", "single goal"), "R6_single_goal.png")
+    fig_variant_vs_main(runs, SINGLE_GOAL_TASKS, ("multi-goal", "single goal"), "R6_single_goal.png",
+                        conds=("ddpg", "her_final", "ddpg_count"))
 
 
 def fig_r7_demo(runs):
@@ -311,7 +326,7 @@ def fig_r7_demo(runs):
         return
     fig, axes = plt.subplots(1, len(panels), figsize=(5.2 * len(panels), 3.8), squeeze=False, sharey=True)
     for ax, (base, demo, title) in zip(axes[0], panels):
-        for cond in ("ddpg", "her_final"):
+        for cond in ("ddpg", "her_final", "ddpg_count"):
             label, color, _ = MAIN[cond]
             for src, ls, tag in ((base, "-", "no demo state"), (demo, ":", "demo state")):
                 if cond in runs.get(src, {}):
@@ -319,9 +334,9 @@ def fig_r7_demo(runs):
                     band(ax, steps / 1e6, Y, color, ls, f"{label}, {tag}")
         fmt_axes(ax, f"{title}  ·  success < 7 cm", "environment steps (millions)")
     axes[0][0].set_ylabel("test success rate")
-    h, l = axes[0][0].get_legend_handles_labels()
-    fig.legend(h, l, loc="lower center", ncol=4, fontsize=8, frameon=False)
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    h, l = merged_legend(axes[0])
+    fig.legend(h, l, loc="lower center", ncol=(len(l) + 1) // 2, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.savefig(FIGS / "R7_pick_place_demo.png", dpi=160)
     plt.close(fig)
 

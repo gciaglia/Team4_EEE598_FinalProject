@@ -1,0 +1,25 @@
+{
+  "command": "/home/ak2002/ASU_Work/RL Reference RPs/her-reproduction/src/training/train.py --config configs/pick_place_single_goal_demo.yaml --seed 0 --resume --set her.strategy=none count_based.enabled=true count_based.alpha=1.0 count_based.beta=0.01",
+  "config_hash": "bd6e028948",
+  "seed": 0,
+  "git": {
+    "commit": "6dd4143457d2ed4452a8ec3d85eedddedfd97d73",
+    "dirty": true
+  },
+  "source_hash": "41bd81057349",
+  "python": "3.12.3",
+  "packages": {
+    "torch": "2.14.1+cpu",
+    "numpy": "2.5.3",
+    "gymnasium": "1.3.0",
+    "gymnasium-robotics": "1.4.2",
+    "mujoco": "3.3.7"
+  },
+  "cpu": "AMD Ryzen AI 9 HX 375 w/ Radeon 890M",
+  "n_cpus": 24,
+  "hostname": "ak2002-OMEN-MAX-Gaming-Laptop-16-ak0xxx",
+  "finished": true,
+  "total_wall_time_s": 16706.2,
+  "env_steps": 8000000,
+  "best_test_success": 0.737500011920929
+}

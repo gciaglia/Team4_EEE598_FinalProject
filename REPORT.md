@@ -11,7 +11,7 @@ approximate (±5 percentage points). The full parameter checklist and all deviat
 
 | Claim (paper) | Verdict | Evidence |
 |---|---|---|
-| Single goal (Fig. 4): DDPG+HER ≫ DDPG even with one fixed goal; HER learns faster with multiple goals | **Partially reproduced** | Slide: HER 0.95 vs DDPG 0.66, and multi-goal HER is faster (2.2M vs 2.6M steps to 90%). Push: HER is faster (1.6M vs 2.3M to 90%), but DDPG also reaches 100%, and single-goal HER is *faster* than multi-goal. Pick-and-place (goal in the air): both 0% without the demonstration start state, as the paper's footnote 3 predicts. With it: HER 1.00 on 5/5 seeds vs DDPG 0.40 (2/5 seeds). See §8 and §8.1. |
+| Single goal (Fig. 4): DDPG+HER ≫ DDPG even with one fixed goal; HER learns faster with multiple goals | **Partially reproduced** | Slide: HER 0.95 vs DDPG 0.66, and multi-goal HER is faster (2.2M vs 2.6M steps to 90%). Push: HER is faster (1.6M vs 2.3M to 90%), but DDPG also reaches 100%, and single-goal HER is *faster* than multi-goal. Pick-and-place (goal in the air): both 0% without the demonstration start state, as the paper's footnote 3 predicts. With it: HER 1.00 on 5/5 seeds vs DDPG 0.40 (2/5 seeds). Count-based DDPG reaches 90% fastest on Push, Slide and demo-state Pick-and-place, but then collapses on some seeds: final 0.92 / 0.80 / 0.11 vs HER 1.00 / 0.95 / 1.00. See §8, §8.1 and §8.2. |
 | Pick-and-place with the demonstration start state (Sec. 4.1, footnote 3): half of the training episodes start with the box grasped | **Reproduced** | Multi-goal: HER `final` 1.00 ± 0.01 (0.85 without the demo state) and 90% in 1.3–2.3M steps instead of 5.9–7.1M (2/5 seeds never got there). DDPG rises from 0.10 to 0.48 ± 0.41, but stays far below HER. Single in-air goal: 0% → HER 1.00. See §8.1. |
 | Shaped rewards (Fig. 5): with r = −\|g − s′_object\|², neither DDPG nor DDPG+HER solves any task; HER works better with sparse rewards | **Mostly reproduced** | Push and Pick-and-place: 0% for both methods on all 5 seeds; the policies learn not to touch the object (moved in ≤ 0.6% of episodes). Slide: both are worse than with sparse rewards (HER 0.73 vs 0.97), but not zero at the lenient 20 cm (1–3% at 5 cm). See §7. |
 | Bit-flipping (Fig. 1): DQN fails for n > 13 bits; DQN+HER solves up to n = 50 | **Reproduced** | DQN reaches 100% at n = 5 and 10, then 0% for every n from 15 to 50 (5/5 seeds; best epoch at n = 15: 1.3%). DQN+HER ends at 100% on every n from 5 to 50, on 5/5 seeds. See §6. |
@@ -424,7 +424,8 @@ The paper does not say which goal it used. Our setup:
 
 ![R6](figures/R6_single_goal.png)
 
-*Solid: multi-goal (the §3 runs). Dotted: single goal. Mean ± 1 std over 5 seeds, paper thresholds.*
+*Solid: multi-goal (the §3 runs). Dotted: single goal. Mean ± 1 std over 5 seeds, paper thresholds. Purple:
+DDPG + count-based exploration (§4.5 for multi-goal, §8.2 for single goal).*
 
 **Table R6.** Final-epoch success (mean ± std over 5 seeds) and median steps to 90% success (seeds reaching it).
 
@@ -524,6 +525,48 @@ Goal-height split for multi-goal Pick-and-place (`scripts/analyze_goal_height.py
    1.8M multi-goal, 1.4M single goal). Unlike in the paper, single-goal training is not slower here.
    This is the same pattern as Push in §8.
 
+### 8.2 Count-based exploration with a single goal (paper Fig. 4)
+
+The paper's Fig. 4 also includes DDPG with count-based exploration. We ran it with the same setting as §4.5
+(α = 1, β = 1 cm, no HER) on the four single-goal tasks: Push, Slide, and Pick-and-place with the in-air goal,
+both without and with the demonstration start state. That is 20 runs, 5 seeds each, 200 epochs. The purple
+dotted curves in Figures R6 and R7 show them.
+
+| Single goal | DDPG | HER `final` | DDPG + count-based | Count-based: seeds reaching 90%, steps |
+|---|---|---|---|---|
+| Push | 1.00 ± 0.00 | 1.00 ± 0.00 | 0.92 ± 0.15 | 5/5, 0.9–1.5M (HER 1.2–1.7M, DDPG 2.0–3.4M) |
+| Slide (20 cm) | 0.66 ± 0.21 | 0.95 ± 0.07 | 0.80 ± 0.40 | 5/5, 1.8–2.6M (HER 2.3–3.6M) |
+| Pick-and-place, no demo state | 0.00 | 0.00 | 0.00 | 0/5 |
+| Pick-and-place, demo state | 0.40 ± 0.49 | **1.00 ± 0.00** | 0.11 ± 0.22 | 2/5, 0.4–0.9M; peak 0.73–1.00 on 5/5 |
+
+Final-epoch test success at the paper thresholds, mean ± std over 5 seeds. Per-seed final values for
+count-based DDPG: Push 1.00, 1.00, 1.00, 0.99, 0.61; Slide 1.00, 0.98, 1.00, 0.00, 1.00; Pick-and-place with
+the demo state 0, 0, 0, 0, 0.54.
+
+**Findings:**
+1. **With a single goal, count-based exploration finds the goal fastest, but does not hold on to it.**
+   - On Push, Slide and demo-state Pick-and-place, it typically reaches 90% before HER and well before
+     plain DDPG.
+   - With one goal, exploring box positions is enough: as soon as the box passes through the goal cell,
+     the sparse reward appears, and it is the same goal every time.
+   - But it is unstable. Seeds that had reached 100% later lose it: Push seed 4 ends at 0.61, Slide seed 3
+     drops from about 0.96 to 0.00 in the last 20 epochs, and Slide seeds 1–2 have dips to 0.16–0.41
+     before recovering.
+2. **Pick-and-place with the demo state: learns first, then unlearns.** Every seed peaks at 0.73–1.00
+   within epochs 7–22 (0.3–0.9M steps), before HER reaches 90%. Then success falls to 0 by about epoch 40
+   on 4/5 seeds. Meanwhile the mean bonus *rises* (0.19 → 0.25) and the agent visits about 0.9M cells. The
+   final distance to the goal averages 0.95 m. As in §4.5, the policy lifts the box and carries it far
+   away: in free space there is always a new cell, and the bonus of up to 1 per step outweighs the sparse
+   reward. On Push and Slide the box stays on the table, so new cells run out and the bonus decays
+   (0.13 → 0.03). That is why those tasks mostly stay solved.
+3. **Without the demo state, count-based DDPG also fails on in-air Pick-and-place** (0/5 seeds, 0% at
+   every epoch). It explores, with about 0.9M cells and the box 0.88 m from the goal at the end, but never
+   produces a success. So the demo state is necessary for all three methods (paper footnote 3).
+4. **Comparison with the paper.** The paper's Fig. 4 shows count-based DDPG below DDPG+HER. Here it matches or beats HER *early* on Push, Slide and demo-state Pick-and-place, but ends
+   lower on all three (0.92, 0.80, 0.11 vs 1.00, 0.95, 1.00). That is because it is unstable, not because it
+   fails to explore. HER ≫ count-based therefore holds for the final policy, most strongly on
+   Pick-and-place, but not for early learning speed. As in §4.5, a single setting (α = 1, β = 1 cm) was run.
+
 ## 9. Reproduction acceptance criteria (methodology §10)
 
 | Gate | Status |
@@ -546,7 +589,7 @@ Goal-height split for multi-goal Pick-and-place (`scripts/analyze_goal_height.py
   - the k-ablation on Slide and Pick-and-place (Push only)
   - physical-robot deployment
 - **Count-based baseline:** only the paper's best setting (α = 1, β = 1 cm) was run, not its parameter
-  search, and only in the multi-goal setting of Fig. 3, not the single-goal setting of Fig. 4.
+  search (§4.5, §8.2).
 - **Statistical power.** Five seeds per condition give a ±1 std band, as in the paper, but no significance tests.
 - **Evaluation noise.** Each per-epoch value comes from 80 test episodes, so it has a binomial standard
   error of up to about ±5.6 points.
@@ -565,6 +608,7 @@ scripts/run_ablation_episode_random.sh       # Push ablation: episode and random
 .venv/bin/python scripts/run_sweep.py --tasks pick_place_demo pick_place_single_goal_demo --conditions ddpg her_final -j 20  # demo state (§8.1)
 .venv/bin/python scripts/analyze_goal_height.py --task pick_place_demo
 scripts/run_count_based.sh                   # count-based baseline (§4.5)
+.venv/bin/python scripts/run_sweep.py --tasks push_single_goal slide_single_goal pick_place_single_goal pick_place_single_goal_demo --conditions ddpg_count -j 20  # count-based, single goal (§8.2)
 .venv/bin/python scripts/make_plots.py       # figures/ + results/summary/
 .venv/bin/python scripts/analyze_goal_height.py
 MUJOCO_GL=egl .venv/bin/python scripts/record_video.py --run results/raw/push/her_future_k4/seed_0
